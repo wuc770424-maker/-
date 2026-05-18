@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}审批修改 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<h4 class="mb-4">✅ 审批修改</h4>
+
+<!-- ==================== 第二部分：已驳回的修改申请 ==================== -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-danger bg-opacity-10 d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">❌ 已驳回的修改申请 <span class="badge bg-danger">{{ rejected_requests|length }}</span></h5>
+  </div>
+  <div class="card-body">
+    {% if not rejected_requests %}
+      <div class="alert alert-info mb-0">当前没有已驳回的修改申请。</div>
+    {% else %}
+    <div class="table-responsive">
+      <table class="table table-hover table-sm">
+        <thead class="table-light">
+          <tr>
+            <th>案号</th>
+            <th>事故时间</th>
+            <th>事故地点</th>
+            <th>申请人</th>
+            <th>审批人</th>
+            <th>驳回理由</th>
+            <th>审批时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in rejected_requests %}
+          <tr class="table-danger bg-opacity-25">
+            <td>
+              <a href="{{ url_for('case.edit_case', case_id=req.case_id) }}" class="fw-bold">{{ req.case_number }}</a>
+            </td>
+            <td class="small">{{ req.accident_time[:16] if req.accident_time else '-' }}</td>
+            <td class="small">{{ req.accident_location or '-' }}</td>
+            <td>{{ req.requester_name }}</td>
+            <td>{{ req.reviewer_name or '-' }}</td>
+            <td class="small text-danger">{{ req.reviewer_note or '-' }}</td>
+            <td class="text-muted small">{{ req.reviewed_at[:16] if req.reviewed_at else '-' }}</td>
+            <td>
+              <a href="{{ url_for('case.edit_case', case_id=req.case_id) }}" class="btn btn-sm btn-outline-primary">查看</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ==================== 第三部分：已批准的修改申请 ==================== -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-success bg-opacity-10 d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">✅ 已批准的修改申请 <span class="badge bg-success">{{ approved_requests|length }}</span></h5>
+  </div>
+  <div class="card-body">
+    {% if not approved_requests %}
+      <div class="alert alert-info mb-0">当前没有已批准的修改申请。</div>
+    {% else %}
+    <div class="table-responsive">
+      <table class="table table-hover table-sm">
+        <thead class="table-light">
+          <tr>
+            <th>案号</th>
+            <th>事故时间</th>
+            <th>事故地点</th>
+            <th>申请人</th>
+            <th>审批人</th>
+            <th>审批时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in approved_requests %}
+          <tr class="table-success bg-opacity-25">
+            <td>
+              <a href="{{ url_for('case.edit_case', case_id=req.case_id) }}" class="fw-bold">{{ req.case_number }}</a>
+            </td>
+            <td class="small">{{ req.accident_time[:16] if req.accident_time else '-' }}</td>
+            <td class="small">{{ req.accident_location or '-' }}</td>
+            <td>{{ req.requester_name }}</td>
+            <td>{{ req.reviewer_name or '-' }}</td>
+            <td class="text-muted small">{{ req.reviewed_at[:16] if req.reviewed_at else '-' }}</td>
+            <td>
+              {% if role in ('officer', 'clerk', 'video_officer') %}
+              <a href="{{ url_for('case.edit_case', case_id=req.case_id) }}" class="btn btn-sm btn-success">✏️ 编辑案件</a>
+              {% else %}
+              <a href="{{ url_for('case.edit_case', case_id=req.case_id) }}" class="btn btn-sm btn-outline-primary">查看</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}案件查询 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<h4 class="mb-4">🔍 案件查询</h4>
+
+<!-- 查询表单 -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white fw-bold">查询条件</div>
+  <div class="card-body">
+    <form method="GET" action="{{ url_for('case.search_case') }}">
+      <div class="row g-3">
+        <div class="col-lg-4 col-md-6 col-12">
+          <label class="form-label">案号</label>
+          <input type="text" name="q_case_number" class="form-control"
+                 value="{{ filters.case_number or '' }}" placeholder="输入案号关键词">
+        </div>
+        <div class="col-lg-4 col-md-6 col-12">
+          <label class="form-label">事故地点</label>
+          <input type="text" name="q_location" class="form-control"
+                 value="{{ filters.location or '' }}" placeholder="输入地点关键词">
+        </div>
+        <div class="col-lg-4 col-md-6 col-12">
+          <label class="form-label">办案人员</label>
+          <input type="text" name="q_officer" class="form-control"
+                 value="{{ filters.officer or '' }}" placeholder="办案民警姓名">
+        </div>
+        <div class="col-lg-4 col-md-6 col-12">
+          <label class="form-label">当事人姓名</label>
+          <input type="text" name="q_party" class="form-control"
+                 value="{{ filters.party or '' }}" placeholder="当事人姓名">
+        </div>
+        <div class="col-lg-4 col-md-6 col-12">
+          <label class="form-label">定责书号</label>
+          <input type="text" name="q_settlement_number" class="form-control"
+                 value="{{ filters.settlement_number or '' }}" placeholder="输入定责书号关键词">
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">车辆牌照</label>
+          <input type="text" name="q_vehicle" class="form-control"
+                 value="{{ filters.vehicle or '' }}" placeholder="车牌号关键词">
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">事故时间（从）</label>
+          <input type="date" name="q_date_from" class="form-control"
+                 value="{{ filters.date_from or '' }}">
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">事故时间（至）</label>
+          <input type="date" name="q_date_to" class="form-control"
+                 value="{{ filters.date_to or '' }}">
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">车辆状态</label>
+          <select name="q_impounded" class="form-select">
+            <option value="">全部</option>
+            <option value="no" {% if filters.impounded=='no' %}selected{% endif %}>未扣留</option>
+            <option value="impounded" {% if filters.impounded=='impounded' %}selected{% endif %}>已扣留</option>
+            <option value="released" {% if filters.impounded=='released' %}selected{% endif %}>已放行</option>
+          </select>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">案件状态</label>
+          <select name="q_status" class="form-select">
+            <option value="">全部</option>
+            <option value="under_investigation" {% if filters.status=='under_investigation' %}selected{% endif %}>调查中</option>
+            <option value="assigned" {% if filters.status=='assigned' %}selected{% endif %}>已定责</option>
+            <option value="closed" {% if filters.status=='closed' %}selected{% endif %}>已结案</option>
+          </select>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">案件类型</label>
+          <select name="q_type" class="form-select">
+            <option value="">全部</option>
+            <option value="property_damage" {% if filters.type=='property_damage' %}selected{% endif %}>财产损失</option>
+            <option value="collision" {% if filters.type=='collision' %}selected{% endif %}>碰撞</option>
+            <option value="injury" {% if filters.type=='injury' %}selected{% endif %}>伤人</option>
+            <option value="fatality" {% if filters.type=='fatality' %}selected{% endif %}>死亡</option>
+            <option value="multi_vehicle" {% if filters.type=='multi_vehicle' %}selected{% endif %}>多车碰撞</option>
+            <option value="single_vehicle" {% if filters.type=='single_vehicle' %}selected{% endif %}>单车</option>
+            <option value="pedestrian" {% if filters.type=='pedestrian' %}selected{% endif %}>行人</option>
+            <option value="hit_and_run" {% if filters.type=='hit_and_run' %}selected{% endif %}>逃逸</option>
+            <option value="drunk_driving" {% if filters.type=='drunk_driving' %}selected{% endif %}>饮酒驾车</option>
+          </select>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12 d-flex align-items-end">
+          <button type="submit" class="btn btn-primary w-100 mb-2">🔍 查询</button>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12 d-flex align-items-end">
+          <a href="{{ url_for('case.search_case') }}" class="btn btn-outline-secondary w-100 mb-2">↻ 重置</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 查询结果 -->
+{% if cases is defined %}
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+    <span>查询结果：共 <span class="text-primary fw-bold">{{ cases|length }}</span> 条记录</span>
+  </div>
+  <div class="card-body p-0">
+    {% if cases %}
+    <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>案号</th>
+          <th>事故时间</th>
+          <th>地点</th>
+          <th>类型</th>
+          <th>状态</th>
+          <th>办案人员</th>
+          <th>当事人</th>
+          <th>定责书号</th>
+          <th>车辆牌照</th>
+          <th>车辆状态</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cases %}
+        <tr>
+          <td><span class="badge bg-primary">{{ c['case_number'] }}</span></td>
+          <td>{{ c['accident_time'] }}</td>
+          <td title="{{ c['accident_location'] }}">
+            {{ (c['accident_location'] or '')[:30] }}
+            {% if (c['accident_location'] or '')|length > 30 %}...{% endif %}
+          </td>
+          <td>
+            <span class="badge bg-secondary">
+              {{ {'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞',
+                 'multi_vehicle':'多车','single_vehicle':'单车','pedestrian':'行人',
+                 'hit_and_run':'逃逸','drunk_driving':'饮酒'}.get(c['case_type'], c['case_type']) }}
+            </span>
+          </td>
+          <td>
+            <span class="badge bg-{{ 'warning' if c['case_status']=='under_investigation' else 'info' if c['case_status']=='assigned' else 'success' }}">
+              {{ {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'}[c['case_status']] }}
+            </span>
+          </td>
+          <td>{{ c['officer_display'] }}</td>
+          <td class="small">
+            {% set parties = c.get('party_names', '') %}
+            {{ parties or '-' }}
+          </td>
+          <td>{{ c['settlement_number'] or '-' }}</td>
+          <td>{{ c['vehicle_plates'] or '-' }}</td>
+          <td>
+            {{ {'no':'未扣留','impounded':'已扣留','released':'已放行'}.get(c['vehicle_impounded'], '-') }}
+          </td>
+          <td>
+            {% if c.get('can_edit') %}
+            <a href="{{ url_for('case.edit_case', case_id=c['id']) }}" class="btn btn-sm btn-warning">✏️ 编辑</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <div class="p-4 text-muted text-center">未找到符合条件的案件</div>
+    {% endif %}
+    {% if total_pages > 1 %}
+    <nav aria-label="案件分页">
+      <ul class="pagination justify-content-center">
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('case.search_case', page=page-1, q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}">上一页</a>
+        </li>
+        {% for p in range(1, total_pages+1) %}
+          {% if p == 1 or p == total_pages or (p >= page-2 and p <= page+2) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for('case.search_case', page=p, q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}">{{ p }}</a>
+        </li>
+          {% elif p == page-3 or p == page+3 %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('case.search_case', page=page+1, q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}">下一页</a>
+        </li>
+      </ul>
+    </nav>
+    <div class="text-center text-muted small">共 {{ total }} 条，每页 {{ per_page }} 条</div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- 按车牌 + 时间段查相似案件 -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white fw-bold" style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#platePeriodCollapse">
+    🚗 按车牌 + 时间段查相似案件 <span class="text-muted small">（点击展开）</span>
+  </div>
+  <div class="collapse" id="platePeriodCollapse">
+    <div class="card-body">
+      <form id="platePeriodForm" class="row g-3 mb-3">
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">车牌号 <span class="text-muted small">（多个用逗号分隔）</span></label>
+          <input type="text" class="form-control" id="pp_plates" placeholder="如：鄂A12345,鄂B67890">
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">起始日期</label>
+          <input type="date" class="form-control" id="pp_date_from">
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">结束日期</label>
+          <input type="date" class="form-control" id="pp_date_to">
+        </div>
+        <div class="col-lg-3 col-md-6 col-12 d-flex align-items-end">
+          <button type="submit" class="btn btn-warning w-100">🔍 查询相似案件</button>
+        </div>
+      </form>
+      <div id="platePeriodResult" style="display:none;">
+        <div class="fw-bold mb-2">查询结果：<span id="pp_count" class="text-primary"></span> 条记录</div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover">
+            <thead class="table-light">
+              <tr>
+                <th>案号</th><th>事故时间</th><th>地点</th><th>类型</th><th>状态</th><th>办案人员</th><th>匹配车牌</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="pp_tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="pp_empty" class="text-muted text-center p-3" style="display:none;">未找到相似案件</div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('platePeriodForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const plates    = document.getElementById('pp_plates').value.trim();
+  const date_from = document.getElementById('pp_date_from').value;
+  const date_to   = document.getElementById('pp_date_to').value;
+
+  if (!plates) { alert('请输入至少一个车牌号'); return; }
+
+  const params = new URLSearchParams({ plates });
+  if (date_from) params.append('date_from', date_from);
+  if (date_to)   params.append('date_to', date_to);
+
+  fetch('/api/cases_by_plate_and_period?' + params.toString())
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('pp_count').textContent = data.count;
+      const tbody = document.getElementById('pp_tbody');
+      tbody.innerHTML = '';
+
+      const typeMap = {'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞',
+                       'multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人',
+                       'hit_and_run':'逃逸','drunk_driving':'饮酒驾车'};
+      const statusMap = {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'};
+
+      if (data.count === 0) {
+        document.getElementById('platePeriodResult').style.display = 'none';
+        document.getElementById('pp_empty').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('platePeriodResult').style.display = 'block';
+      document.getElementById('pp_empty').style.display = 'none';
+
+      data.cases.forEach(c => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><span class="badge bg-primary">${c.case_number}</span></td>
+          <td>${c.accident_time}</td>
+          <td>${c.accident_location || '-'}</td>
+          <td><span class="badge bg-secondary">${typeMap[c.case_type] || c.case_type}</span></td>
+          <td><span class="badge bg-info">${statusMap[c.case_status] || c.case_status}</span></td>
+          <td>${c.officer_name || '-'}</td>
+          <td><span class="badge bg-warning text-dark">${c.match_plate}</span></td>
+          <td><a href="/case/${c.id}/edit" class="btn btn-sm btn-outline-primary">查看</a></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    })
+    .catch(err => { alert('查询失败：' + err); });
+});
+</script>
+
+{% endblock %}

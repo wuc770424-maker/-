@@ -1,0 +1,527 @@
+{% extends "base.html" %}
+{% block title %}录入案件 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+{% if stale_case_ids %}
+<div class="alert alert-warning alert-dismissible fade show" role="alert">
+  ⚠️ <strong>超时提醒：</strong>当前有 <strong>{{ stale_case_ids|length }}</strong> 个案件已「待处理」超过7天，请及时跟进！
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<h4 class="mb-3">📝 录入案件</h4>
+<form method="POST" enctype="multipart/form-data">
+<script>
+function autoGenerateCaseNumber() {
+  var timeInput = document.querySelector('input[name="accident_time"]');
+  var displayInput = document.getElementById('auto_case_number');
+  var hiddenInput = document.getElementById('hidden_case_number');
+  if (!timeInput || !timeInput.value) {
+    displayInput.value = '';
+    hiddenInput.value = '';
+    return;
+  }
+  var date = timeInput.value.slice(0, 10).replace(/-/g, '');
+  // 显示临时案号，提交时后端会真正生成
+  var tempNum = 'DA-' + date + '-xxx';
+  displayInput.value = tempNum;
+  displayInput.style.color = '#6c757d';
+  hiddenInput.value = tempNum;
+}
+</script>
+<div class="row g-3">
+<div class="col-lg-6 col-md-12">
+<label class="form-label">案号 <span class="text-muted">（自动生成）</span></label>
+<input type="text" id="auto_case_number" class="form-control" readonly style="background:#f5f5f5" placeholder="选择事故时间后自动生成">
+<input type="hidden" name="case_number" id="hidden_case_number">
+</div>
+<div class="col-lg-6 col-md-12">
+<label class="form-label">事故发生时间 <span class="text-danger">*</span></label>
+<input type="datetime-local" name="accident_time" class="form-control" required onchange="autoGenerateCaseNumber()" id="accident_time">
+</div>
+<div class="col-lg-6 col-md-12">
+<label class="form-label">事故地点</label>
+<div class="input-group">
+  <span class="input-group-text" style="font-size:0.85rem">武汉市江汉区</span>
+  <input type="text" name="accident_location" id="accident_location" class="form-control" placeholder="输入路名或地点" oninput="matchRoad()">
+</div>
+<div id="road_match_hint" class="form-text small" style="min-height:24px;color:#0d6efd"></div>
+</div>
+<div class="col-lg-6 col-md-12">
+<label class="form-label">案件状态</label>
+<select name="case_status" class="form-select">
+<option value="under_investigation" selected>调查中</option>
+<option value="assigned">已定责</option>
+<option value="closed">已结案</option>
+</select>
+</div>
+<div class="col-lg-6 col-md-12">
+<label class="form-label">案件类型</label>
+<select name="case_type" class="form-select">
+<option value="property_damage" selected>财产损失事故</option>
+<option value="collision">碰撞事故</option>
+<option value="injury">伤人事故</option>
+<option value="fatality">死亡事故</option>
+<option value="multi_vehicle">多车碰撞事故</option>
+<option value="single_vehicle">单车事故</option>
+<option value="pedestrian">行人事故</option>
+<option value="hit_and_run">逃逸事故</option>
+<option value="drunk_driving">饮酒驾车事故</option>
+<option value="electric_vehicle">电动车事故</option>
+</select>
+</div>
+<div class="col-lg-6 col-md-12">
+<label class="form-label">定责书号</label>
+<input type="text" name="settlement_number" class="form-control" placeholder="如：京公（交管）字[2026]第XX号">
+</div>
+<div class="col-12">
+<label class="form-label">案情描述</label>
+<textarea name="description" class="form-control" rows="3" placeholder="详细描述事故经过、责任认定等情况..."></textarea>
+</div>
+<div class="col-lg-6 col-md-12">
+<label class="form-label">办案人员</label>
+<input type="text" name="officer_name" class="form-control" placeholder="办案民警姓名">
+</div>
+<div class="col-lg-6 col-md-12">
+<label class="form-label">涉事车辆牌照</label>
+<input type="text" name="vehicle_plates" class="form-control" placeholder="多个车牌用逗号分隔，如：鄂A12345,鄂B67890">
+</div>
+<div class="col-lg-6 col-md-12">
+<label class="form-label">车辆状态</label>
+<select name="vehicle_impounded" class="form-select">
+<option value="no" selected>未扣留</option>
+<option value="impounded">已扣留</option>
+<option value="released">已放行</option>
+</select>
+</div>
+
+<hr>
+<h5 class="mt-3">👥 事故当事人信息</h5>
+<p class="text-muted small">可一次性录入多方当事人，点击「+」添加更多行</p>
+<div id="parties-container">
+  <!-- 默认一行 -->
+  <div class="row g-2 mb-2 party-row">
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_role_0" class="form-select form-select-sm">
+        <option value="甲方">甲方</option>
+        <option value="乙方">乙方</option>
+        <option value="丙方">丙方</option>
+        <option value="丁方">丁方</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_name_0" class="form-control form-control-sm" placeholder="姓名">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_phone_0" class="form-control form-control-sm" placeholder="电话">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_vehicle_0" class="form-select form-select-sm">
+        <option value="">交通方式</option>
+        <option value="步行">步行</option>
+        <option value="电动自行车">电动自行车</option>
+        <option value="共享单车">共享单车</option>
+        <option value="驾驶小型客车">驾驶小型客车</option>
+        <option value="驾驶大型客车">驾驶大型客车</option>
+        <option value="驾驶普通摩托">驾驶普通摩托</option>
+        <option value="驾驶其他汽车">驾驶其他汽车</option>
+        <option value="驾驶轻型货车">驾驶轻型货车</option>
+        <option value="驾驶中型货车">驾驶中型货车</option>
+        <option value="驾驶重型货车">驾驶重型货车</option>
+        <option value="三轮车">三轮车</option>
+        <option value="手推车">手推车</option>
+        <option value="自行车">自行车</option>
+        <option value="其它非机动车">其它非机动车</option>
+        <option value="乘客">乘客</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_id_0" class="form-control form-control-sm" placeholder="身份证号">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_address_0" class="form-control form-control-sm" placeholder="地址">
+    </div>
+    <div class="col-auto d-flex align-items-center">
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="removePartyRow(this)">✕</button>
+    </div>
+  </div>
+</div>
+<button type="button" class="btn btn-sm btn-outline-primary mb-3" onclick="addPartyRow()">➕ 添加当事人</button>
+
+<script>
+let partyCount = 1;
+function addPartyRow() {
+  const container = document.getElementById('parties-container');
+  const row = document.createElement('div');
+  row.className = 'row g-2 mb-2 party-row';
+  row.innerHTML = `
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_role_${partyCount}" class="form-select form-control-sm">
+        <option value="甲方">甲方</option>
+        <option value="乙方">乙方</option>
+        <option value="丙方">丙方</option>
+        <option value="丁方">丁方</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_name_${partyCount}" class="form-control form-control-sm" placeholder="姓名">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_phone_${partyCount}" class="form-control form-control-sm" placeholder="电话">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_vehicle_${partyCount}" class="form-select form-select-sm">
+        <option value="">交通方式</option>
+        <option value="步行">步行</option>
+        <option value="电动自行车">电动自行车</option>
+        <option value="共享单车">共享单车</option>
+        <option value="驾驶小型客车">驾驶小型客车</option>
+        <option value="驾驶大型客车">驾驶大型客车</option>
+        <option value="驾驶普通摩托">驾驶普通摩托</option>
+        <option value="驾驶其他汽车">驾驶其他汽车</option>
+        <option value="驾驶轻型货车">驾驶轻型货车</option>
+        <option value="驾驶中型货车">驾驶中型货车</option>
+        <option value="驾驶重型货车">驾驶重型货车</option>
+        <option value="三轮车">三轮车</option>
+        <option value="手推车">手推车</option>
+        <option value="自行车">自行车</option>
+        <option value="其它非机动车">其它非机动车</option>
+        <option value="乘客">乘客</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_id_${partyCount}" class="form-control form-control-sm" placeholder="身份证号">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_address_${partyCount}" class="form-control form-control-sm" placeholder="地址">
+    </div>
+    <div class="col-auto d-flex align-items-center">
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="removePartyRow(this)">✕</button>
+    </div>
+  `;
+  container.appendChild(row);
+  partyCount++;
+}
+function removePartyRow(btn) {
+  const rows = document.querySelectorAll('.party-row');
+  if (rows.length > 1) {
+    btn.closest('.party-row').remove();
+  }
+}
+</script>
+
+<hr>
+<div id="duplicate-warning" style="display:none;"></div>
+<h5>📎 附件上传（照片、书面证据、视频、文档）</h5>
+<div class="row g-3 mb-3">
+<div class="col-lg-6 col-md-12">
+<label class="form-label">选择文件（可多选）</label>
+<input type="file" name="files" class="form-control" multiple
+       accept=".jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.txt,.mp4,.avi,.mov,.wmv,.flv,.mkv,.webm">
+<small class="text-muted">支持图片、PDF、Word、视频等格式，可同时选择多个文件</small>
+<div id="file-preview" class="mt-2"></div>
+</div>
+<div class="col-lg-6 col-md-12">
+<label class="form-label">附件说明（可选）</label>
+<input type="text" name="evidence_desc" class="form-control" placeholder="如：事故现场照片、责任认定书扫描件">
+</div>
+</div>
+
+<div class="col-12 mt-4">
+<button type="submit" class="btn btn-primary">📝 保存案件</button>
+<a href="{{ url_for('index') }}" class="btn btn-secondary">取消</a>
+</div>
+</div>
+</form>
+
+<h5 class="mt-5 mb-3">📄 案件列表（共 {{ total }} 条，第 {{ page }}/{{ total_pages }} 页）</h5>
+
+{# 排序按钮组 #}
+<div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
+  <span class="text-muted small me-2">排序：</span>
+  <a href="{{ url_for('case.manage_cases', sort='id_desc') }}" class="btn btn-outline-secondary btn-sm {% if sort=='id_desc' %}active{% endif %}">🆔 最新</a>
+  <a href="{{ url_for('case.manage_cases', sort='id_asc') }}" class="btn btn-outline-secondary btn-sm {% if sort=='id_asc' %}active{% endif %}">🆔 最旧</a>
+  <a href="{{ url_for('case.manage_cases', sort='case_number') }}" class="btn btn-outline-secondary btn-sm {% if sort=='case_number' %}active{% endif %}">🔢 案号</a>
+  <a href="{{ url_for('case.manage_cases', sort='time_desc') }}" class="btn btn-outline-secondary btn-sm {% if sort=='time_desc' %}active{% endif %}">⏰ 最新时间</a>
+  <a href="{{ url_for('case.manage_cases', sort='time_asc') }}" class="btn btn-outline-secondary btn-sm {% if sort=='time_asc' %}active{% endif %}">⏰ 最早时间</a>
+  <a href="{{ url_for('case.manage_cases', sort='location') }}" class="btn btn-outline-secondary btn-sm {% if sort=='location' %}active{% endif %}">📍 地点</a>
+  <a href="{{ url_for('case.manage_cases', sort='status') }}" class="btn btn-outline-secondary btn-sm {% if sort=='status' %}active{% endif %}">📊 状态</a>
+  <a href="{{ url_for('case.manage_cases', sort='type') }}" class="btn btn-outline-secondary btn-sm {% if sort=='type' %}active{% endif %}">📋 类型</a>
+  <a href="{{ url_for('case.manage_cases', sort='officer') }}" class="btn btn-outline-secondary btn-sm {% if sort=='officer' %}active{% endif %}">👮 办案员</a>
+</div>
+
+<div class="table-responsive">
+<table class="table table-sm table-hover">
+<thead>
+<tr><th>案号</th><th>时间</th><th>地点</th><th>状态</th><th>类型</th><th>处理结果</th><th>办案人员</th><th>操作</th></tr>
+</thead>
+<tbody>
+{% for c in cases %}
+<tr{% if c['id'] in stale_case_ids %} class="table-warning"{% endif %}>
+<td>{{ c['case_number'] }}</td>
+<td>{{ c['accident_time'] }}</td>
+<td>{{ c['accident_location'][:40] }}...</td>
+<td>
+  <span class="badge bg-{{ 'warning' if c['case_status']=='under_investigation' else 'info' if c['case_status']=='assigned' else 'success' }}">
+    {{ {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'}[c['case_status']] }}
+  </span>
+  {% if c.get('has_pending_review') %}
+    <span class="badge bg-info ms-1" title="等待调度审核{{ '定责' if c.get('pending_review_type')=='assigned' else '结案' }}">
+      待审核
+    </span>
+  {% endif %}
+</td>
+<td><span class="badge bg-secondary">{{ {'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒'}.get(c['case_type'], c['case_type']) }}</span></td>
+<td class="text-muted" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ c['case_remark'] or '—' }}</td>
+<td>{{ c['officer_display'] }}</td>
+<td>
+  {% if c.get('can_edit') %}
+  {% if c['case_status'] == 'closed' %}
+    {% if session.get('role') in ('officer', 'clerk', 'video_officer') %}
+      <a href="{{ url_for('case.request_edit_case', case_id=c['id']) }}" class="btn btn-sm btn-outline-primary">申请修改</a>
+    {% else %}
+      <a href="{{ url_for('case.edit_case', case_id=c['id']) }}" class="btn btn-sm btn-warning">编辑</a>
+    {% endif %}
+  {% else %}
+    <a href="{{ url_for('case.edit_case', case_id=c['id']) }}" class="btn btn-sm btn-warning">✏️</a>
+    {% if session.get("role") in ("dispatcher", "admin") %}
+    <button type="button" class="btn btn-sm btn-success" onclick="showQuickClose({{ c['id'] }}, '{{ c['case_number'] }}')">结案</button>
+    {% endif %}
+    {% if session.get('role') in ('officer', 'admin', 'dispatcher') and c['case_status'] != 'closed' %}
+    <button type="button" class="btn btn-sm btn-outline-info" onclick="showTransferFromList({{ c['id'] }})">流转</button>
+    {% endif %}
+  {% endif %}
+  {% endif %}
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+{# 分页控件 #}
+{% if total_pages > 1 %}
+<nav aria-label="案件分页">
+  <ul class="pagination justify-content-center">
+    <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('case.manage_cases', page=page-1, sort=sort) }}">上一页</a>
+    </li>
+    {% for p in range(1, total_pages+1) %}
+      {% if p == 1 or p == total_pages or (p >= page-2 and p <= page+2) %}
+    <li class="page-item {% if p == page %}active{% endif %}">
+      <a class="page-link" href="{{ url_for('case.manage_cases', page=p, sort=sort) }}">{{ p }}</a>
+    </li>
+      {% elif p == page-3 or p == page+3 %}
+    <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('case.manage_cases', page=page+1, sort=sort) }}">下一页</a>
+    </li>
+  </ul>
+</nav>
+<div class="text-center text-muted small">共 {{ total }} 条，每页 {{ per_page }} 条</div>
+{% endif %}
+
+{% block scripts %}
+<script src="/static/js/road_unit_map.js"></script>
+<script>
+// 道路→中队自动匹配
+function matchRoad() {
+  var input = document.getElementById('accident_location');
+  var hint = document.getElementById('road_match_hint');
+  if (!input || !hint) return;
+  var val = input.value.trim();
+  if (!val) { hint.innerHTML = ''; return; }
+  for (var road in STREET_UNIT_MAP) {
+    if (val.indexOf(road) >= 0 || road.indexOf(val) >= 0) {
+      var unit = STREET_UNIT_MAP[road];
+      hint.innerHTML = '<span style="color:#0d6efd">📍 建议辖区：<strong>' + unit + '</strong></span>';
+      return;
+    }
+  }
+  hint.innerHTML = '<span style="color:#6c757d">未匹配到辖区中队，请补充更详细的地点</span>';
+}
+
+function checkDuplicate() {
+    const platesInput = document.querySelector('input[name="vehicle_plates"]');
+    const timeInput = document.querySelector('input[name="accident_time"]');
+    const warningDiv = document.getElementById('duplicate-warning');
+    if (!platesInput || !timeInput || !warningDiv) return;
+    const plates = platesInput.value.trim();
+    const time = timeInput.value;
+    if (!plates || !time) { warningDiv.style.display = 'none'; return; }
+    fetch('/api/check_duplicate?accident_time=' + encodeURIComponent(time) + '&vehicle_plates=' + encodeURIComponent(plates))
+        .then(res => res.json())
+        .then(data => {
+            if (data.count > 0) {
+                let html = '<div class="alert alert-warning"><strong>⚠️ 疑似重复录入！</strong><br>以下案件与当前输入时间/车辆相同：<ul>';
+                for (let c of data.cases) {
+                    html += '<li>案号 <a href="/case/' + c.id + '/edit">' + c.case_number + '</a>：' + c.accident_time + '，' + c.vehicle_plates + '</li>';
+                }
+                html += '</ul></div>';
+                warningDiv.innerHTML = html;
+                warningDiv.style.display = 'block';
+            } else {
+                warningDiv.style.display = 'none';
+            }
+        })
+        .catch(() => { warningDiv.style.display = 'none'; });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // 默认当前时间
+    const inp = document.getElementById('accident_time');
+    if (inp && !inp.value) {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        inp.value = now.toISOString().slice(0, 16);
+    }
+
+    // 实时查重：输入时和失去焦点时都检查
+    const platesInput = document.querySelector('input[name="vehicle_plates"]');
+    const timeInput = document.querySelector('input[name="accident_time"]');
+    if (platesInput) {
+        platesInput.addEventListener('input', checkDuplicate);
+        platesInput.addEventListener('blur', checkDuplicate);
+    }
+    if (timeInput) {
+        timeInput.addEventListener('input', checkDuplicate);
+        timeInput.addEventListener('change', checkDuplicate);
+    }
+
+    // 提交前强制检查，有重复则阻止提交
+    const form = document.querySelector('form[enctype="multipart/form-data"]');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            const plates = platesInput ? platesInput.value.trim() : '';
+            const time = timeInput ? timeInput.value : '';
+            if (!plates || !time) return;
+            // 同步调用查重（不等待结果，提示已经在输入时显示了）
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', '/api/check_duplicate?accident_time=' + encodeURIComponent(time) + '&vehicle_plates=' + encodeURIComponent(plates), false);
+            xhr.send();
+            if (xhr.status === 200) {
+                const data = JSON.parse(xhr.responseText);
+                if (data.count > 0) {
+                    let names = data.cases.map(function(c) { return c.case_number; }).join('、');
+                    e.preventDefault();
+                    alert('⚠️ 疑似重复录入！以下案件时间/车辆相同：' + names + '\n请确认后再提交。');
+                }
+            }
+        });
+    }
+
+    // 文件预览（原有逻辑）
+    const fileInput = document.querySelector('input[name="files"]');
+    const preview = document.getElementById('file-preview');
+    if (!fileInput || !preview) return;
+
+    fileInput.addEventListener('change', function() {
+        if (this.files.length === 0) {
+            preview.innerHTML = '';
+            return;
+        }
+        let html = '<small class="text-muted">已选择 ' + this.files.length + ' 个文件：</small><ul class="mb-0 ps-3">';
+        for (let i = 0; i < this.files.length; i++) {
+            const f = this.files[i];
+            const sizeKB = (f.size / 1024).toFixed(1);
+            const ext = f.name.split('.').pop().toLowerCase();
+            let icon = '📄';
+            if (['jpg','jpeg','png','gif','bmp','webp'].includes(ext)) icon = '🖼️';
+            else if (['mp4','avi','mov','wmv','flv','mkv','webm'].includes(ext)) icon = '🎬';
+            else if (ext === 'pdf') icon = '📕';
+            else if (['doc','docx'].includes(ext)) icon = '📝';
+            html += '<li>' + icon + ' ' + f.name + ' <small class="text-muted">(' + sizeKB + ' KB)</small></li>';
+        }
+        html += '</ul>';
+        preview.innerHTML = html;
+    });
+});
+</script>
+{% endblock %}
+
+
+<!-- 快速结案弹窗 -->
+<div class="modal fade" id="quickCloseModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <form method="POST" id="quickCloseForm">
+        <div class="modal-header">
+          <h5 class="modal-title">快速结案</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p id="quickCloseCaseInfo" class="mb-2"></p>
+          <div class="mb-3">
+            <label class="form-label">结案编号 <span class="text-danger">*</span></label>
+            <input type="text" name="settlement_number" class="form-control" required
+                   placeholder="如：京公（交管）字[2026]第XX号">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-success">确认结案</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+function showQuickClose(caseId, caseNumber) {
+  document.getElementById('quickCloseCaseInfo').textContent = '案件: ' + caseNumber;
+  document.getElementById('quickCloseForm').action = '/case/' + caseId + '/quick_close';
+  var modal = new bootstrap.Modal(document.getElementById('quickCloseModal'));
+  modal.show();
+}
+
+function showTransferFromList(caseId) {
+  document.getElementById('transferListForm').action = '/case/' + caseId + '/transfer';
+  document.getElementById('transferListCaseInfo').innerHTML = '案件 ID: <strong>' + caseId + '</strong>';
+  var modal = new bootstrap.Modal(document.getElementById('transferListModal'));
+  modal.show();
+}
+</script>
+
+<!-- 案件流转弹窗 -->
+<div class="modal fade" id="transferListModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<form method="POST" id="transferListForm">
+<div class="modal-header bg-info text-white">
+  <h5 class="modal-title">🔄 案件流转</h5>
+  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+</div>
+<div class="modal-body">
+  <p class="small text-muted" id="transferListCaseInfo">加载中...</p>
+  <div class="mb-3">
+    <label class="form-label">流转至 <span class="text-danger">*</span></label>
+    <select name="target_unit" class="form-select" required>
+      <option value="">-- 请选择目标单位 --</option>
+      <optgroup label="办案组">
+        <option value="办案一组">办案一组</option><option value="办案二组">办案二组</option>
+        <option value="办案三组">办案三组</option><option value="办案四组">办案四组</option>
+        <option value="办案五组">办案五组</option><option value="办案六组">办案六组</option>
+        <option value="办案七组">办案七组</option><option value="办案八组">办案八组</option>
+      </optgroup>
+      <optgroup label="退回调度">
+        <option value="__dispatcher__">↩ 退回调度（重新分配）</option>
+      </optgroup>
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">流转原因 <span class="text-danger">*</span></label>
+    <textarea name="reason" class="form-control" rows="3" required placeholder="请说明流转原因"></textarea>
+  </div>
+  <div class="alert alert-warning small mb-0">
+    <strong>⚠️ 确认流转？</strong>流转后案件将移至目标单位名下，当前办案组将不再拥有此案件的编辑权限。
+  </div>
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+  <button type="submit" class="btn btn-info">🔄 确认流转</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+{% endblock %}

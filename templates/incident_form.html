@@ -1,0 +1,365 @@
+{% extends "base.html" %}
+{% block title %}接警录入 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<h4>{% if mode == 'video' %}🎥 视频快处接警录入{% else %}📡 指挥平台接警录入{% endif %}</h4>
+<div class="card mt-3">
+  <div class="card-body">
+    <form method="post" id="incident-form">
+      <div class="row g-3">
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label fw-bold">接警时间 <span class="text-danger">*</span></label>
+          <input type="datetime-local" name="received_at" id="received-at" class="form-control"
+                 value="{{ incident.received_at if incident else now_str }}" required>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label fw-bold">事故发生时间</label>
+          <input type="datetime-local" name="accident_time" class="form-control"
+                 value="{{ incident.accident_time if incident else now_str }}">
+        </div>
+
+        {% if mode != 'video' %}
+        {# ===== 指挥平台：地址分段输入 + 自动联动中队 ===== #}
+        <div class="col-lg-9 col-md-12 col-12">
+          <label class="form-label fw-bold">警情地点 <span class="text-danger">*</span></label>
+          <input type="hidden" name="location" id="location-full">
+          <input type="hidden" name="suggested_unit" id="suggested-unit">
+          <div class="input-group">
+            <span class="input-group-text bg-light text-secondary fw-semibold" style="min-width:130px">武汉市江汉区</span>
+            <input type="text" id="location-street" class="form-control"
+                   placeholder="输入街道/路段，如：建设大道与解放大道交叉口"
+                   value="{% if incident and incident.location %}{{ incident.location | replace('武汉市江汉区','') }}{% endif %}"
+                   autocomplete="off" required>
+            <button type="button" id="btn-check-dup" class="btn btn-outline-danger">
+              <i class="bi bi-search"></i> 查重
+            </button>
+          </div>
+          {# 辖区中队提示 #}
+          <div id="unit-hint" class="mt-2" style="min-height:28px">
+            <span class="text-muted small">请输入街道名称，将自动显示所属辖区管理中队供参考</span>
+          </div>
+          {# 重复警情提示区域 #}
+          <div id="dup-result" class="mt-2" style="display:none"></div>
+        </div>
+        {% else %}
+        {# ===== 视频快处：保留原有完整地址输入 ===== #}
+        <div class="col-lg-9 col-md-12 col-12">
+          <label class="form-label fw-bold">事故地点 <span class="text-danger">*</span></label>
+          <input type="text" name="location" class="form-control"
+                 value="{{ incident.location if incident else '' }}"
+                 placeholder="如：武汉市江汉区建设大道与解放大道交叉口" required>
+        </div>
+        {% endif %}
+
+        <div class="col-lg-4 col-md-12 col-12">
+          <label class="form-label fw-bold">警情类型</label>
+          <select name="incident_type" class="form-select">
+            <option value="collision"
+<option value="rear_end" {% if incident and incident.incident_type=='rear_end' %}selected{% endif %}>追尾事故</option>
+<option value="scrape" {% if incident and incident.incident_type=='scrape' %}selected{% endif %}>刮擦事故</option>
+<option value="multi_vehicle" {% if incident and incident.incident_type=='multi_vehicle' %}selected{% endif %}>多车碰撞事故</option>
+ {% if not incident or incident.incident_type=='collision' %}selected{% endif %}>碰撞事故</option>
+            <option value="property_damage" {% if incident and incident.incident_type=='property_damage' %}selected{% endif %}>财产损失</option>
+            <option value="injury" {% if incident and incident.incident_type=='injury' %}selected{% endif %}>伤人事故</option>
+            <option value="fatality" {% if incident and incident.incident_type=='fatality' %}selected{% endif %}>死亡事故</option>
+            <option value="hit_and_run" {% if incident and incident.incident_type=='hit_and_run' %}selected{% endif %}>逃逸事故</option>
+            <option value="drunk_driving" {% if incident and incident.incident_type=='drunk_driving' %}selected{% endif %}>饮酒驾车</option>
+            <option value="pedestrian" {% if incident and incident.incident_type=='pedestrian' %}selected{% endif %}>行人事故</option>
+            <option value="ebike" {% if incident and incident.incident_type=='ebike' %}selected{% endif %}>电动车事故</option>
+            <option value="other" {% if not incident or incident.incident_type=='other' %}selected{% endif %}>其他</option>
+          </select>
+        </div>
+        <div class="col-lg-4 col-md-12 col-12">
+          <label class="form-label fw-bold">报警人信息</label>
+          <input type="text" name="caller_info" id="caller-info" class="form-control"
+                 value="{{ incident.caller_info if incident else '' }}"
+                 placeholder="姓名/电话，如：张三 138xxxx0001">
+        </div>
+        <div class="col-lg-4 col-md-12 col-12">
+          <label class="form-label fw-bold">当事车辆号牌 <span class="text-muted small fw-normal">（可选）</span></label>
+          <input type="text" name="vehicle_plates" class="form-control"
+                 placeholder="如：鄂A12345，支持多位">
+        </div>
+
+        {% if mode == 'video' %}
+        {# ===== 视频快处：双方当事人信息 ===== #}
+        <div class="col-12 mt-2">
+          <hr>
+          <h6 class="mb-3">👤 当事人信息（双方）</h6>
+        </div>
+        <div class="col-lg-6 col-md-12 col-12 border-end">
+          <div class="mb-2"><span class="badge bg-danger">甲方</span></div>
+          <div class="row g-2">
+            <div class="col-12">
+              <input type="text" name="party_a_name" class="form-control" placeholder="甲方姓名">
+            </div>
+            <div class="col-6">
+              <input type="text" name="party_a_phone" class="form-control" placeholder="电话">
+            </div>
+            <div class="col-6">
+              <input type="text" name="party_a_id" class="form-control" placeholder="身份证号">
+            </div>
+            <div class="col-12">
+              <input type="text" name="party_a_plate" class="form-control" placeholder="车辆号牌 如：鄂A12345">
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-6 col-md-12 col-12">
+          <div class="mb-2"><span class="badge bg-primary">乙方</span></div>
+          <div class="row g-2">
+            <div class="col-12">
+              <input type="text" name="party_b_name" class="form-control" placeholder="乙方姓名">
+            </div>
+            <div class="col-6">
+              <input type="text" name="party_b_phone" class="form-control" placeholder="电话">
+            </div>
+            <div class="col-6">
+              <input type="text" name="party_b_id" class="form-control" placeholder="身份证号">
+            </div>
+            <div class="col-12">
+              <input type="text" name="party_b_plate" class="form-control" placeholder="车辆号牌 如：鄂B67890">
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="col-12">
+          <label class="form-label fw-bold">警情描述</label>
+          <textarea name="description" class="form-control" rows="4"
+                    placeholder="详细描述警情经过...">{{ incident.description if incident else '' }}</textarea>
+        </div>
+        <div class="col-12 d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-danger">💾 提交录入</button>
+          <a href="{{ url_for('video.video_incident_list' if mode == 'video' else 'incident.incident_list') }}"
+             class="btn btn-outline-secondary">取消</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if mode != 'video' %}
+<script>
+// ===== 江汉区街道 → 管辖中队映射表 =====
+const STREET_UNIT_MAP = {
+  // ===== 一中队 =====
+  "三环线":"一中队","新湾一路":"一中队","新湾二路":"一中队","新湾三路":"一中队",
+  "新湾四路":"一中队","新湾五路":"一中队","姑嫂树路":"一中队","常青路":"一中队",
+  "红旗渠路":"一中队","长港路":"一中队","新湾路":"一中队","双华路":"一中队",
+  "绿柳路":"一中队","秋桂街":"一中队","冬梅路":"一中队","江振路":"一中队",
+  "江达路":"一中队","发展一路":"一中队","发展二路":"一中队","发展三路":"一中队",
+  "发展四路":"一中队","常腾街":"一中队","常超街":"一中队","银墩路":"一中队",
+  "八古墩北路":"一中队","青松路":"一中队","后襄河一路":"一中队","后襄河二路":"一中队",
+  "发展大道":"一中队",
+  "满春街":"一中队","满春":"一中队","北湖街":"一中队","北湖":"一中队",
+  "民意街":"一中队","民意":"一中队",
+  // ===== 二中队 =====
+  "万松园横路":"二中队","万松园路":"二中队","雪松路":"二中队","航空路":"二中队",
+  "妙墩路":"二中队","江汉北路":"二中队","精武路":"二中队","解放大道":"二中队",
+  "武展东路":"二中队","武商路":"二中队","武展":"二中队","双洞正街":"二中队",
+  "单洞路":"二中队","京汉大道":"二中队","范湖路":"二中队",
+  "花楼街":"二中队","花楼":"二中队","唐家墩街":"二中队","唐家墩":"二中队",
+  "常青街":"二中队","常青":"二中队",
+  // ===== 三中队 =====
+  "江汉路":"三中队","江汉一路":"三中队","民意四路":"三中队","民意二路":"三中队",
+  "民意三路":"三中队","民意一路":"三中队","友谊路":"三中队","前进一路":"三中队",
+  "前进二路":"三中队","前进三路":"三中队","前进四路":"三中队","前进五路":"三中队",
+  "自治街":"三中队","民主街":"三中队","中山大道":"三中队","友谊南路":"三中队",
+  "民族路":"三中队","长堤街":"三中队","大兴路":"三中队","盛唐西路":"三中队",
+  "沿江大道":"三中队","水塔街":"三中队","水塔":"三中队","万松街":"三中队",
+  "万松":"三中队","前进街":"三中队","前进":"三中队",
+  // ===== 四中队 =====
+  "马场路":"四中队","马场角中路":"四中队","后襄河南路":"四中队","后襄河":"四中队",
+  "牯牛州街":"四中队","天门墩路":"四中队","振兴路":"四中队","北湖路":"四中队",
+  "黄孝北路":"四中队","台北路":"四中队","长江日报路":"四中队","青阳路":"四中队",
+  "翔鹰路":"四中队","建设大道":"四中队",
+  "汉兴街":"四中队","汉兴":"四中队","新村街":"四中队","新村":"四中队",
+  "西马街":"四中队","西马":"四中队",
+  // ===== 机动队 =====
+  "泛海CBD":"机动队","商务中路":"机动队","商务北路":"机动队","云杉路":"机动队",
+  "云飞路":"机动队","水利北路":"机动队","嫩江路":"机动队","福利路":"机动队",
+  "金墩街":"机动队",
+};
+
+function matchUnit(streetText) {
+  if (!streetText) return null;
+  for (const [key, unit] of Object.entries(STREET_UNIT_MAP)) {
+    if (streetText.includes(key)) return { keyword: key, unit: unit };
+  }
+  return null;
+}
+
+// ===== 元素引用 =====
+const streetInput   = document.getElementById('location-street');
+const unitHint      = document.getElementById('unit-hint');
+const locationFull  = document.getElementById('location-full');
+const suggestedUnit = document.getElementById('suggested-unit');
+const dupResult     = document.getElementById('dup-result');
+const receivedAt    = document.getElementById('received-at');
+const callerInfo    = document.getElementById('caller-info');
+const plateNo       = document.getElementById('plate-no');
+
+// ===== 1. 辖区中队提示更新 =====
+function updateUnitHint() {
+  const street = streetInput.value.trim();
+  const match  = matchUnit(street);
+  locationFull.value = street ? '武汉市江汉区' + street : '';
+  suggestedUnit.value = match ? match.unit : '';
+
+  if (!street) {
+    unitHint.innerHTML = '<span class="text-muted small">请输入路段/街道名称，系统将自动匹配所属辖区管理中队供参考</span>';
+    return;
+  }
+  if (match) {
+    unitHint.innerHTML =
+      '<span class="badge bg-primary px-3 py-2">' +
+      '<i class="bi bi-info-circle me-1"></i>建议辖区中队：' + match.unit +
+      '　<span class="small fw-normal">（依据：' + match.keyword + '，供指挥人员参考）</span>' +
+      '</span>';
+  } else {
+    unitHint.innerHTML =
+      '<span class="badge bg-secondary px-3 py-2">' +
+      '<i class="bi bi-question-circle me-1"></i>未匹配到辖区中队，请派发时手动选择' +
+      '</span>';
+  }
+}
+
+// ===== 2. 查重功能 =====
+let dupCheckTimer = null;
+const TYPE_MAP = {
+  'collision':'碰撞事故','property_damage':'财产损失事故','injury':'伤人事故',
+  'fatality':'死亡事故','hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故',
+  'pedestrian':'行人事故','multi_vehicle':'多车碰撞事故',
+  'single_vehicle':'单车事故','ebike':'电动车事故','unknown':'未知类型'
+};
+const STATUS_MAP = {
+  'pending':'待派发','unit_assigned':'已派单位','dispatched':'已派发',
+  'accepted':'已接单','case_created':'已建案'
+};
+
+function doDuplicateCheck() {
+  const street  = streetInput.value.trim();
+  const plate   = plateNo.value.trim();
+  const caller  = callerInfo.value.trim();
+
+  if (!street && !plate && !caller) {
+    dupResult.style.display = 'none';
+    return;
+  }
+
+  const params = new URLSearchParams({
+    street:       street,
+    received_at:  receivedAt.value,
+    caller_info:  caller,
+    plate:        plate
+  });
+
+  dupResult.innerHTML =
+    '<div class="text-muted small"><i class="bi bi-hourglass-split me-1"></i>正在查询疑似重复警情...</div>';
+  dupResult.style.display = 'block';
+
+  fetch('/api/check_incident_duplicate?' + params.toString())
+    .then(r => r.json())
+    .then(res => {
+      if (res.code !== 200) {
+        dupResult.innerHTML =
+          '<div class="alert alert-secondary py-2 small mb-0">' + res.message + '</div>';
+        return;
+      }
+
+      const matches = res.data.matches || [];
+      if (matches.length === 0) {
+        dupResult.innerHTML =
+          '<div class="alert alert-success py-2 small mb-0">' +
+          '<i class="bi bi-check-circle me-1"></i>未发现重复警情，可以继续录入' +
+          '</div>';
+        return;
+      }
+
+      let html =
+        '<div class="alert alert-danger py-2 small mb-0">' +
+        '<i class="bi bi-exclamation-triangle me-1"></i>' +
+        '<strong>发现 ' + matches.length + ' 条疑似重复警情，请核实：</strong>' +
+        '<div class="list-group list-group-flush mt-2">';
+
+      matches.forEach(m => {
+        const typeLabel  = TYPE_MAP[m.incident_type]     || m.incident_type || '—';
+        const statusLabel= STATUS_MAP[m.status]           || m.status || '—';
+        const reasonColor= m.match_reason.includes('号牌') ? 'text-danger' : 'text-primary';
+        html +=
+          '<div class="list-group-item px-2 py-2">' +
+            '<div class="d-flex justify-content-between align-items-start">' +
+              '<div>' +
+                '<a href="/incident/' + m.id + '" target="_blank" class="fw-bold text-decoration-none">' +
+                m.incident_number + '</a> ' +
+                '<span class="badge bg-' + (m.status==='pending'?'warning text-dark':
+                  (m.status==='unit_assigned'?'primary':
+                  (m.status==='dispatched'?'info':'secondary'))) + ' ms-1">' +
+                statusLabel + '</span>' +
+              '</div>' +
+              '<span class="badge bg-light text-dark small">' + m.received_at.replace('T', ' ') + '</span>' +
+            '</div>' +
+            '<div class="small mt-1"><i class="bi bi-geo-alt me-1"></i>' + m.location + '</div>' +
+            '<div class="small mt-1">' +
+              '<span class="badge bg-light text-dark me-1">' + typeLabel + '</span>' +
+              '<span class="' + reasonColor + ' fw-semibold"><i class="bi bi-link-45deg me-1"></i>' +
+              m.match_reason + '</span>' +
+            '</div>' +
+            (m.assigned_unit ? '<div class="small mt-1 text-muted">处理单位：' + m.assigned_unit + '</div>' : '') +
+          '</div>';
+      });
+
+      html +=
+        '</div>' +
+        '<div class="mt-2 d-flex gap-2">' +
+          '<a href="/incident/' + matches[0].id + '" target="_blank" class="btn btn-sm btn-outline-danger">' +
+          '<i class="bi bi-box-arrow-up-right me-1"></i>查看警情</a>' +
+          '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="hideDupResult()">' +
+          '<i class="bi bi-x-lg me-1"></i>忽略并继续录入</button>' +
+        '</div>' +
+        '</div>';
+      dupResult.innerHTML = html;
+    })
+    .catch(() => {
+      dupResult.innerHTML =
+        '<div class="alert alert-secondary py-2 small mb-0">' +
+        '<i class="bi bi-wifi me-1"></i>查询失败，请检查网络' +
+        '</div>';
+    });
+}
+
+function hideDupResult() {
+  dupResult.style.display = 'none';
+}
+
+// 手动查重按钮
+document.getElementById('btn-check-dup').addEventListener('click', doDuplicateCheck);
+
+// 地点/号牌变化时自动查重（防抖 800ms）
+function scheduleDupCheck() {
+  clearTimeout(dupCheckTimer);
+  dupCheckTimer = setTimeout(doDuplicateCheck, 800);
+}
+streetInput.addEventListener('input', scheduleDupCheck);
+callerInfo.addEventListener('input',  scheduleDupCheck);
+plateNo.addEventListener('input',    scheduleDupCheck);
+receivedAt.addEventListener('change', scheduleDupCheck);
+
+// ===== 3. 表单提交校验 =====
+document.getElementById('incident-form').addEventListener('submit', function(e) {
+  const street = streetInput.value.trim();
+  if (!street) {
+    e.preventDefault();
+    streetInput.classList.add('is-invalid');
+    streetInput.focus();
+    return;
+  }
+  locationFull.value = '武汉市江汉区' + street;
+  streetInput.classList.remove('is-invalid');
+});
+
+// 初始化
+updateUnitHint();
+</script>
+{% endif %}
+
+{% endblock %}

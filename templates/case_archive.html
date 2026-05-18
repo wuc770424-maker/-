@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}来队备案 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<h4 class="mb-3">📂 来队备案 <small class="text-muted" style="font-size:14px">报警滞后 / 当事人直接来事故队处理</small></h4>
+
+<div class="row">
+  <!-- 左侧：新增备案 -->
+  <div class="col-lg-5 col-xl-4 mb-4">
+    <div class="card">
+      <div class="card-header py-2"><strong>📝 新增备案</strong></div>
+      <div class="card-body">
+        <form method="POST">
+          <div class="mb-2">
+            <label class="form-label small mb-1">登记日期</label>
+            <input type="date" name="record_date" class="form-control form-control-sm" value="{{ date_today }}" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1">事故时间</label>
+            <input type="datetime-local" name="accident_time" class="form-control form-control-sm">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1">事故地点</label>
+            <input type="text" name="accident_location" class="form-control form-control-sm" placeholder="如：江汉区XX路XX号">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1">报案人/当事人 <span class="text-danger">*</span></label>
+            <input type="text" name="reporter_name" class="form-control form-control-sm" required placeholder="姓名">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1">联系电话</label>
+            <input type="text" name="reporter_phone" class="form-control form-control-sm" placeholder="手机号">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1">对方当事人</label>
+            <input type="text" name="involved_party" class="form-control form-control-sm" placeholder="姓名">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1">简要情况</label>
+            <textarea name="description" class="form-control form-control-sm" rows="2" placeholder="事故经过…"></textarea>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small mb-1">处理结果</label>
+            <select name="outcome" class="form-select form-select-sm">
+              <option value="pending">待处理</option>
+              <option value="processed">已处理（立案）</option>
+              <option value="dismissed">未立案（当事人未到）</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small mb-1">处理备注</label>
+            <input type="text" name="settlement_note" class="form-control form-control-sm" placeholder="备注信息">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm w-100">✅ 提交备案</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧：备案列表 -->
+  <div class="col-lg-7 col-xl-8">
+    <!-- 搜索 -->
+    <form method="GET" class="row g-2 mb-3">
+      <div class="col-lg-5">
+        <input type="text" name="q" class="form-control form-control-sm" placeholder="搜索当事人/地点/情况" value="{{ q }}">
+      </div>
+      <div class="col-lg-3">
+        <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from }}">
+      </div>
+      <div class="col-lg-3">
+        <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to }}">
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-sm btn-primary">🔍 搜索</button>
+        <a href="{{ url_for('case.case_archive') }}" class="btn btn-sm btn-outline-secondary">重置</a>
+      </div>
+    </form>
+
+    <div class="table-responsive">
+    <table class="table table-sm table-hover">
+    <thead class="table-secondary">
+    <tr>
+      <th>登记日期</th>
+      <th>事故时间</th>
+      <th>报案人</th>
+      <th>电话</th>
+      <th>地点</th>
+      <th>处理结果</th>
+      <th>操作</th>
+      <th>录入人</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for r in records %}
+    <tr>
+      <td>{{ r['record_date'][:10] if r['record_date'] else '-' }}</td>
+      <td>{{ r['accident_time'][:16] if r['accident_time'] else '-' }}</td>
+      <td>{{ r['reporter_name'] }}</td>
+      <td>{{ r['reporter_phone'] or '-' }}</td>
+      <td>{{ r['accident_location'][:15] if r['accident_location'] else '-' }}{% if r['accident_location'] and r['accident_location']|length > 15 %}…{% endif %}</td>
+      <td>
+        {% set oc = outcome_map.get(r['outcome'], r['outcome']) %}
+        {% if r['outcome'] == 'pending' %}
+          <span class="badge bg-warning text-dark">{{ oc }}</span>
+        {% elif r['outcome'] == 'processed' %}
+          <span class="badge bg-success">{{ oc }}</span>
+        {% else %}
+          <span class="badge bg-secondary">{{ oc }}</span>
+        {% endif %}
+      </td>
+      <td>
+      {% if r['outcome'] != 'dismissed' %}
+      <form method="POST" action="{{ url_for('case.archive_create_case', record_id=r['id']) }}" style="display:inline">
+        <button type="submit" class="btn btn-sm btn-outline-primary" onclick="return confirm('根据此备案创建案件？');">建案</button>
+      </form>
+      {% endif %}
+    </td>
+    <td>{{ r['creator_name'] }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="text-center text-muted py-4">暂无备案记录</td></tr>
+    {% endfor %}
+    </tbody>
+    </table>
+    </div>
+
+    <!-- 分页 -->
+    {% if total_pages > 1 %}
+    <nav>
+    <ul class="pagination pagination-sm justify-content-center">
+      {% if page > 1 %}
+      <li class="page-item"><a class="page-link" href="?page={{ page-1 }}&q={{ q }}&date_from={{ date_from }}&date_to={{ date_to }}">上一页</a></li>
+      {% endif %}
+      {% for p in range(1, total_pages + 1) %}
+      <li class="page-item {% if p == page %}active{% endif %}">
+        <a class="page-link" href="?page={{ p }}&q={{ q }}&date_from={{ date_from }}&date_to={{ date_to }}">{{ p }}</a>
+      </li>
+      {% endfor %}
+      {% if page < total_pages %}
+      <li class="page-item"><a class="page-link" href="?page={{ page+1 }}&q={{ q }}&date_from={{ date_from }}&date_to={{ date_to }}">下一页</a></li>
+      {% endif %}
+    </ul>
+    </nav>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

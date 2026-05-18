@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}档案借调 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<style>
+  .result-card { transition: all 0.2s; }
+  .result-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  .form-label { font-weight: 500; }
+  .return-hint { font-size: 0.85rem; color: #856404; background: #fff3cd; padding: 8px 12px; border-radius: 4px; margin-top: 6px; }
+</style>
+<h4 class="mb-3">📁 档案借调 <small class="text-muted" style="font-size:14px">案件材料调阅申请</small></h4>
+
+{% if session.get('role') == 'admin' %}
+<!-- 管理员可见：已申请列表 -->
+<div class="mb-3">
+  <a href="{{ url_for('case.file_transfer_list') }}" class="btn btn-sm btn-outline-info">📋 查看借调申请列表</a>
+</div>
+{% endif %}
+
+<!-- 搜索栏 -->
+<form method="GET" class="row g-2 mb-4">
+  <div class="col-lg-6">
+    <div class="input-group">
+      <input type="text" name="q" class="form-control" placeholder="搜索案号 / 事故地点 / 办案人" value="{{ q }}">
+      <button type="submit" class="btn btn-primary">🔍 查询</button>
+      {% if q %}
+      <a href="{{ url_for('case.file_transfer') }}" class="btn btn-outline-secondary">重置</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-6 text-muted small d-flex align-items-center">
+    输入案号、事故地点或办案人姓名查找需要借调档案的案件
+  </div>
+</form>
+
+{% if results %}
+<div class="table-responsive">
+  <table class="table table-sm table-hover">
+    <thead class="table-light">
+      <tr>
+        <th>案号</th>
+        <th>事故时间</th>
+        <th>事故地点</th>
+        <th>办案人</th>
+        <th>状态</th>
+        <th>结案编号</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in results %}
+      <tr>
+        <td><a href="{{ url_for('case.edit_case', case_id=r['id']) }}" target="_blank">{{ r['case_number'] }}</a></td>
+        <td>{{ r['accident_time'][:16] if r['accident_time'] else '-' }}</td>
+        <td>{{ r['accident_location'][:20] if r['accident_location'] else '-' }}{% if r['accident_location'] and r['accident_location']|length > 20 %}…{% endif %}</td>
+        <td>{{ r['officer_name'] or '-' }}</td>
+        <td>
+          {% set status_map = {'under_investigation':'调查中','assigned':'已定责','closed':'已结案','archived':'已归档'} %}
+          <span class="badge bg-{{ 'warning text-dark' if r['case_status']=='under_investigation' else 'info' if r['case_status']=='assigned' else 'success' if r['case_status']=='closed' else 'secondary' }}">
+            {{ status_map.get(r['case_status'], r['case_status']) }}
+          </span>
+        </td>
+        <td>{{ r['settlement_number'] or '-' }}</td>
+        <td>
+          <button class="btn btn-sm btn-outline-primary" onclick="openTransferModal('{{ r['case_number'] }}', {{ r['id'] }})">📋 借调登记</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="text-muted small">共查到 {{ results|length }} 条案件记录</p>
+{% elif q %}
+<div class="alert alert-info">未找到匹配的案件，请尝试其他关键词</div>
+{% else %}
+<div class="card">
+  <div class="card-body text-center py-5">
+    <div style="font-size:3rem;color:#ccc;">📁</div>
+    <p class="text-muted mt-2">请输入案号、事故地点或办案人姓名查询需要借调档案的案件</p>
+  </div>
+</div>
+{% endif %}
+
+<!-- 借调申请弹窗 -->
+<div class="modal fade" id="transferModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<form method="POST" action="{{ url_for('case.file_transfer_submit') }}">
+<fieldset>带"*"为必填</fieldset>
+<div class="modal-header">
+  <h5 class="modal-title">📁 档案借调登记</h5>
+  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+</div>
+<div class="modal-body">
+  <input type="hidden" name="case_id" id="ft_case_id">
+  <input type="hidden" name="case_number" id="ft_case_number">
+
+  <!-- 案号（只读显示） -->
+  <div class="mb-3">
+    <label class="form-label">案号</label>
+    <input type="text" class="form-control" id="ft_case_number_display" readonly style="background:#f5f5f5;">
+  </div>
+
+  <!-- 借调人员 -->
+  <div class="mb-3">
+    <label class="form-label">借调人员 <span class="text-danger">*</span></label>
+    <input type="text" name="requester_name" class="form-control" value="{{ session.get('username', '') }}" required placeholder="姓名">
+  </div>
+
+  <!-- 单位 -->
+  <div class="mb-3">
+    <label class="form-label">单位 <span class="text-danger">*</span></label>
+    <input type="text" name="requester_unit" class="form-control" value="事故队" required placeholder="如：事故队、一中队、办案一组">
+  </div>
+
+  <!-- 借调原因 -->
+  <div class="mb-3">
+    <label class="form-label">借调原因 <span class="text-danger">*</span></label>
+    <textarea name="reason" class="form-control" rows="2" required placeholder="请说明借调档案的事由"></textarea>
+  </div>
+
+  <!-- 借调日期 -->
+  <div class="mb-3">
+    <label class="form-label">借调日期 <span class="text-danger">*</span></label>
+    <input type="date" name="borrow_date" class="form-control" value="{{ date_today }}" required>
+  </div>
+
+  <!-- 预计归还日期 -->
+  <div class="mb-3">
+    <label class="form-label">预计归还日期 <span class="text-danger">*</span></label>
+    <input type="date" name="expected_return_date" class="form-control" id="return_date_input" required>
+    <div class="return-hint" id="return_hint">
+      ⏰ <strong>归还提醒：</strong>档案借调原则上不超过 <strong>30 天</strong>，如需续借请提前联系档案室。
+    </div>
+  </div>
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+  <button type="submit" class="btn btn-primary">✅ 保存登记</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openTransferModal(caseNumber, caseId) {
+  document.getElementById('ft_case_id').value = caseId;
+  document.getElementById('ft_case_number').value = caseNumber;
+  document.getElementById('ft_case_number_display').value = caseNumber;
+  
+  // 默认归还日期：30天后
+  var today = new Date();
+  var returnDate = new Date(today);
+  returnDate.setDate(returnDate.getDate() + 30);
+  document.getElementById('return_date_input').value = returnDate.toISOString().split('T')[0];
+  
+  // 提示：如果选的日子超过30天则警告
+  document.getElementById('return_date_input').addEventListener('change', function() {
+    var sel = new Date(this.value);
+    var diffDays = Math.round((sel - today) / (1000 * 60 * 60 * 24));
+    var hint = document.getElementById('return_hint');
+    if (diffDays > 30) {
+      hint.innerHTML = '⚠️ <strong>注意：</strong>借调超过 <strong>30 天</strong>（您选了 ' + diffDays + ' 天），请确保已与档案室提前沟通！';
+      hint.style.background = '#f8d7da';
+      hint.style.color = '#721c24';
+    } else if (diffDays <= 0) {
+      hint.innerHTML = '❌ <strong>错误：</strong>归还日期必须晚于借调日期！';
+      hint.style.background = '#f8d7da';
+      hint.style.color = '#721c24';
+    } else {
+      hint.innerHTML = '✅ <strong>归还提醒：</strong>档案借调原则上不超过 <strong>30 天</strong>，您选择了 ' + diffDays + ' 天后归还，请按时归还。';
+      hint.style.background = '#fff3cd';
+      hint.style.color = '#856404';
+    }
+  });
+  
+  // 借调日期默认今天
+  var borrowInput = document.querySelector('input[name="borrow_date"]');
+  borrowInput.value = today.toISOString().split('T')[0];
+  
+  var modal = new bootstrap.Modal(document.getElementById('transferModal'));
+  modal.show();
+}
+
+// 页面加载后如果有flash消息自动显示
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+  {% for category, message in messages %}
+    alert('{{ message }}');
+  {% endfor %}
+{% endif %}
+{% endwith %}
+</script>
+{% endblock %}

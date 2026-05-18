@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}修改审批 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+{% if stale_case_count %}
+<div class="alert alert-warning alert-dismissible fade show" role="alert">
+  ⚠️ <strong>超时提醒：</strong>当前有 <strong>{{ stale_case_count }}</strong> 个案件已「待处理」超过7天，请督促跟进！
+  <a href="{{ url_for('case.manage_cases') }}" class="alert-link">查看案件列表 →</a>
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<h4 class="mb-4">📋 修改申请审批</h4>
+
+<!-- 状态筛选标签页 -->
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item">
+    <a class="nav-link {% if status_filter == 'pending' %}active{% endif %}"
+       href="{{ url_for('case.modification_requests', status='pending') }}">待审批</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if status_filter == 'approved' %}active{% endif %}"
+       href="{{ url_for('case.modification_requests', status='approved') }}">已批准</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if status_filter == 'rejected' %}active{% endif %}"
+       href="{{ url_for('case.modification_requests', status='rejected') }}">已驳回</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if status_filter == 'all' %}active{% endif %}"
+       href="{{ url_for('case.modification_requests', status='all') }}">全部</a>
+  </li>
+</ul>
+
+{% if not requests %}
+  <div class="alert alert-info">当前筛选条件下没有修改申请记录。</div>
+{% endif %}
+
+{% for req in requests %}
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <div>
+      <strong>案号：</strong>
+      <a href="{{ url_for('case.edit_case', case_id=req.case_id) }}">{{ req.case_number }}</a>
+      <span class="ms-3 text-muted small">申请人：{{ req.requester_name }}</span>
+    </div>
+    {% if req.status == 'pending' %}
+      <span class="badge bg-warning text-dark">待审批</span>
+    {% elif req.status == 'approved' %}
+      <span class="badge bg-success">已批准</span>
+    {% elif req.status == 'rejected' %}
+      <span class="badge bg-danger">已驳回</span>
+    {% endif %}
+  </div>
+  <div class="card-body">
+    <p><strong>申请理由：</strong>{{ req.reason }}</p>
+    <table class="table table-sm table-bordered">
+      <thead><tr><th>字段</th><th>当前值</th><th>申请修改为</th></tr></thead>
+      <tbody>
+        {% for key, new_val in req.changes.items() %}
+        {% set field_labels = {
+          'accident_time':'事故发生时间', 'accident_location':'事故地点',
+          'case_status':'案件状态', 'case_type':'案件类型',
+          'description':'案情描述', 'settlement_number':'定责书号',
+          'officer_name':'办案人员', 'vehicle_plates':'涉事车辆牌照',
+          'contact_info':'双方联系方式', 'vehicle_impounded':'车辆状态'
+        } %}
+        {% set value_labels = {
+          'case_status': {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'},
+          'case_type': {'collision':'碰撞事故','property_damage':'财产损失事故','injury':'伤人事故','fatality':'死亡事故','multi_vehicle':'多车碰撞事故','single_vehicle':'单车事故','pedestrian':'行人事故','hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故'},
+          'vehicle_impounded': {'no':'未扣留','impounded':'已扣留','released':'已放行'}
+        } %}
+        {% set cur_val = req.current.get(key, '') or '' %}
+        {% set new_val_s = new_val or '' %}
+        <tr{% if key in req.diff_fields %} class="table-warning"{% endif %}>
+          <td>{{ field_labels.get(key, key) }}</td>
+          <td class="text-muted">{{ value_labels[key].get(cur_val, cur_val) or '（空）' if key in value_labels else cur_val or '（空）' }}</td>
+          <td class="fw-bold text-primary">{{ value_labels[key].get(new_val_s, new_val_s) or '（空）' if key in value_labels else new_val_s or '（空）' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="small text-muted mb-2">🟡 黄色高亮 = 申请修改后与当前值不同的字段</div>
+    <p class="text-muted small">申请时间：{{ req.created_at[:16] }}</p>
+
+    {% if req.status == 'pending' %}
+    <!-- 待审批：显示操作按钮 -->
+    <form method="POST" class="d-flex gap-2 align-items-center">
+      <input type="hidden" name="reviewer_note" id="note_{{ req.id }}" value="">
+      <button type="submit"
+              formaction="{{ url_for('case.approve_modification', req_id=req.id) }}"
+              class="btn btn-success btn-sm"
+              onclick="return confirm('确认批准此修改申请？案件信息将立即更新。')">✅ 批准</button>
+      <button type="submit"
+              formaction="{{ url_for('case.reject_modification', req_id=req.id) }}"
+              class="btn btn-outline-danger btn-sm"
+              onclick="event.preventDefault(); document.getElementById('rejectModal{{ req.id }}').style.display='block'">❌ 驳回</button>
+      {% if session.get('role') in ('dispatcher', 'admin') %}
+      <a href="{{ url_for('case.edit_case', case_id=req.case_id) }}" class="btn btn-outline-primary btn-sm ms-1">✏️ 直接编辑</a>
+      {% endif %}
+    </form>
+
+    <!-- 驳回弹窗 -->
+    <div id="rejectModal{{ req.id }}" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.3); z-index:9999;">
+      <div style="background:white; max-width:400px; margin:100px auto; padding:20px; border-radius:8px;">
+        <h6>请填写驳回理由</h6>
+        <form method="POST" action="{{ url_for('case.reject_modification', req_id=req.id) }}">
+          <textarea name="reviewer_note" class="form-control mb-2" rows="2" placeholder="驳回理由（必填）" required></textarea>
+          <button type="submit" class="btn btn-danger btn-sm">确认驳回</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('rejectModal{{ req.id }}').style.display='none'">取消</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <!-- 已审批：显示审批结果和审核人 -->
+    <div class="d-flex gap-3 align-items-center text-muted small">
+      <span>审批人：{{ req.reviewer_name or '（未知）' }}</span>
+      <span>审批时间：{{ req.reviewed_at[:16] if req.reviewed_at else '（未知）' }}</span>
+      {% if req.reviewer_note %}
+      <span>审批备注：{{ req.reviewer_note }}</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

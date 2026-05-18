@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}被退回接警单 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4>↩ 被退回接警单</h4>
+  <a href="{{ url_for('incident.incident_list') }}" class="btn btn-outline-secondary">← 返回接警单列表</a>
+</div>
+
+<!-- 统计概览 -->
+<div class="row mb-3">
+  <div class="col-md-3">
+    <div class="card text-white bg-danger">
+      <div class="card-body py-2 text-center">
+        <div class="fs-4 fw-bold">{{ returned_total }}</div>
+        <div class="small">待转发（已退回）</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-white" style="background:#6f42c1">
+      <div class="card-body py-2 text-center">
+        <div class="fs-4 fw-bold">{{ forwarded_total }}</div>
+        <div class="small">已转发事故队</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card bg-light">
+      <div class="card-body py-2">
+        <p class="mb-1 small text-muted"><strong>流程说明：</strong>民警现场无法处理 → 电台回呼指挥室 → 此处标记退回 → 指挥平台转发给事故队</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 状态筛选 -->
+<div class="mb-3">
+  <a href="{{ url_for('incident.returned_incidents') }}?status=returned"
+     class="btn btn-sm {% if status_filter=='returned' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+    ⚠️ 待转发（{{ returned_total }}）
+  </a>
+  <a href="{{ url_for('incident.returned_incidents') }}?status=forwarded"
+     class="btn btn-sm {% if status_filter=='forwarded' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+     style="{% if status_filter=='forwarded' %}background:#6f42c1;color:white;border-color:#6f42c1{% endif %}">
+    🔁 已转发（{{ forwarded_total }}）
+  </a>
+  <a href="{{ url_for('incident.returned_incidents') }}?status=all"
+     class="btn btn-sm {% if status_filter=='all' %}btn-dark{% else %}btn-outline-dark{% endif %}">
+    全部记录
+  </a>
+</div>
+
+{% if returned_total > 0 and status_filter == 'returned' %}
+<div class="alert alert-danger">
+  <strong>⚠️ 注意：</strong>有 <strong>{{ returned_total }}</strong> 条退回接警单尚未转发给事故队，请及时处理！
+</div>
+{% endif %}
+
+<div class="table-responsive">
+<table class="table table-hover">
+  <thead class="table-dark">
+    <tr>
+      <th>接警单号</th>
+      <th>接警时间</th>
+      <th>地点</th>
+      <th>类型</th>
+      <th>原处理单位</th>
+      <th>退回人</th>
+      <th>退回原因</th>
+      <th>退回时间</th>
+      <th>状态</th>
+      <th>转发至</th>
+      <th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for inc in incidents %}
+  <tr class="{% if inc.status == 'returned' %}table-danger{% else %}table-light{% endif %}">
+    <td><a href="{{ url_for('incident.incident_detail', iid=inc.id) }}"><strong>{{ inc.incident_number }}</strong></a></td>
+    <td>{{ inc.received_at.replace('T', ' ')[:19] if inc.received_at else '-' }}</td>
+    <td>{{ inc.location }}</td>
+    <td>
+      
+      {{ type_map[inc.incident_type] if inc.incident_type in type_map else inc.incident_type }}
+    </td>
+    <td>{{ inc.assigned_unit or '-' }}</td>
+    <td>
+      {% if inc.returned_by_name %}
+        <span class="text-dark">{{ inc.returned_by_unit or '' }} {{ inc.returned_by_name }}</span>
+      {% else %}
+        <span class="text-muted">—</span>
+      {% endif %}
+    </td>
+    <td>
+      <span class="text-danger small">{{ inc.return_reason or '-' }}</span>
+    </td>
+    <td>{{ inc.returned_at[:16] if inc.returned_at else '-' }}</td>
+    <td>
+      {% if inc.status == 'returned' %}
+        <span class="badge bg-danger">⚠️ 待转发</span>
+      {% elif inc.status == 'forwarded' %}
+        <span class="badge" style="background:#6f42c1">🔁 已转发</span>
+      {% endif %}
+    </td>
+    <td>
+      {% if inc.status == 'forwarded' %}
+        <span class="badge bg-success">{{ inc.forward_to }}</span>
+        <br><small class="text-muted">{{ inc.forwarded_at[:16] if inc.forwarded_at else '' }}</small>
+      {% else %}
+        <span class="text-muted">—</span>
+      {% endif %}
+    </td>
+    <td>
+      {% if inc.status == 'returned' and session.get('role') in ('command', 'admin', 'reviewer') %}
+      <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#forwardModal{{ inc.id }}">
+        🔁 转发
+      </button>
+      <!-- 转发模态框 -->
+      <div class="modal fade" id="forwardModal{{ inc.id }}" tabindex="-1">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+              <h5 class="modal-title">🔁 转发接警单至事故队</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+              <p><strong>接警单号：</strong>{{ inc.incident_number }}</p>
+              <p><strong>地点：</strong>{{ inc.location }}</p>
+              <div class="alert alert-danger py-2 small">
+                <strong>退回原因：</strong>{{ inc.return_reason or '—' }}
+              </div>
+              <form method="post" action="{{ url_for('incident.forward_incident', iid=inc.id) }}" id="forwardForm{{ inc.id }}">
+                <div class="mb-3">
+                  <label class="form-label">转发至</label>
+                  <select name="forward_to" class="form-select" required>
+                    <option value="">-- 请选择事故队 --</option>
+              <option value="事故队1">事故队1</option>
+              <option value="事故队2">事故队2</option>
+                    <option value="机动队">机动队</option>
+                  </select>
+                </div>
+              </form>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+              <button type="submit" form="forwardForm{{ inc.id }}" class="btn btn-warning">确认转发</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-outline-primary">详情</a>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="10" class="text-center text-muted py-4">暂无退回记录</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% endblock %}

@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}办案组统计 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4>📊 {{ unit }} - 统计分析</h4>
+  <div class="d-flex align-items-center gap-2">
+    {% if is_admin and all_groups %}
+    <form method="get" class="d-flex align-items-center gap-2">
+      <input type="hidden" name="dim" value="{{ dim }}">
+      <select name="unit" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">所有办案组</option>
+        {% for g in all_groups %}
+        <option value="{{ g }}" {% if unit == g %}selected{% endif %}>{{ g }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-sm">← 返回首页</a>
+  </div>
+</div>
+
+<!-- 时间维度切换 -->
+<div class="btn-group mb-3" role="group">
+  {% for d, label in [('day','今日'), ('week','本周'), ('month','本月'), ('year','全年')] %}
+  <a href="{{ url_for('stats.group_stats', dim=d, unit=unit if is_admin and unit != '所有办案组' else None) }}"
+     class="btn btn-sm {% if dim == d %}btn-primary{% else %}btn-outline-primary{% endif %}">{{ label }}</a>
+  {% endfor %}
+</div>
+<div class="text-muted small mb-3">{{ dim_label }}</div>
+
+<!-- 核心指标卡片 -->
+<div class="row g-3 mb-3">
+  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+    <div class="card text-white bg-primary">
+      <div class="card-body">
+        <div class="fs-2 fw-bold">{{ period_cases }}</div>
+        <div>接案数量</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+    <div class="card text-white" style="background:#e65100">
+      <div class="card-body">
+        <div class="fs-2 fw-bold">{{ video_incident_cnt }}</div>
+        <div>视频接警</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+    <div class="card text-white bg-warning">
+      <div class="card-body">
+        <div class="fs-2 fw-bold">{{ investigating_cnt }}</div>
+        <div>调查中</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+    <div class="card text-white bg-info">
+      <div class="card-body">
+        <div class="fs-2 fw-bold">{{ assigned_cnt }}</div>
+        <div>已定责</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+    <div class="card text-white bg-success">
+      <div class="card-body">
+        <div class="fs-2 fw-bold">{{ closed_cnt }}</div>
+        <div>已结案</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 案件状态分布 + 案件类型分布 -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-5 col-md-12 col-12">
+    <div class="card">
+      <div class="card-header">案件状态分布</div>
+      <div class="card-body">
+        <div class="fs-3 fw-bold text-success">{{ closed_rate }}%</div>
+        <div class="text-muted small mt-1">结案率（(已定责+已结案) / 接案数）</div>
+        <div class="mt-2">
+          <div class="d-flex justify-content-between mb-1">
+            <span>接案数</span><span>{{ period_cases }}</span>
+          </div>
+          <div class="progress mb-2" style="height:8px;">
+            <div class="progress-bar bg-secondary" style="width:100%"></div>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span>调查中</span><span>{{ investigating_cnt }}</span>
+          </div>
+          <div class="progress mb-2" style="height:8px;">
+            <div class="progress-bar bg-warning" style="width:{{ (investigating_cnt / period_cases * 100) if period_cases > 0 else 0 }}%"></div>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span>已定责</span><span>{{ assigned_cnt }}</span>
+          </div>
+          <div class="progress mb-2" style="height:8px;">
+            <div class="progress-bar bg-info" style="width:{{ (assigned_cnt / period_cases * 100) if period_cases > 0 else 0 }}%"></div>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span>已结案</span><span>{{ closed_cnt }}</span>
+          </div>
+          <div class="progress" style="height:8px;">
+            <div class="progress-bar bg-success" style="width:{{ closed_rate }}%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7 col-md-12 col-12">
+    <div class="card">
+      <div class="card-header">案件类型分布</div>
+      <div class="card-body d-flex justify-content-center">
+        <div style="max-width:280px;width:100%;height:260px;">
+          <canvas id="typeChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 趋势图 -->
+<div class="card mb-4">
+  <div class="card-header">案件趋势（按{{ trend_label }}）</div>
+  <div class="card-body">
+    <div style="height:240px;max-height:35vh;">
+      <canvas id="trendChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+const typeCtx = document.getElementById('typeChart').getContext('2d');
+new Chart(typeCtx, {
+  type: 'pie',
+  data: {
+    labels: {{ type_labels | tojson }},
+    datasets: [{
+      data: {{ type_data | tojson }},
+      backgroundColor: ['#0d6efd','#198754','#dc3545','#ffc107','#6f42c1','#fd7e14','#20c997','#6610f2']
+    }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+});
+
+const trendCtx = document.getElementById('trendChart').getContext('2d');
+new Chart(trendCtx, {
+  type: 'line',
+  data: {
+    labels: {{ trend | map(attribute='label') | list | tojson }},
+    datasets: [{
+      label: '案件数',
+      data: {{ trend | map(attribute='cnt') | list | tojson }},
+      borderColor: '#0d6efd',
+      backgroundColor: 'rgba(13,110,253,0.1)',
+      fill: true,
+      tension: 0.3
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+  }
+});
+</script>
+{% endblock %}

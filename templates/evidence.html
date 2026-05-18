@@ -1,0 +1,113 @@
+﻿{% extends "base.html" %}
+{% block title %}证据材料管理 - {{ case['case_number'] }} - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+<h4>📎 证据材料管理</h4>
+<a href="{{ url_for('index') }}" class="btn btn-secondary">← 返回列表</a>
+</div>
+
+<!-- 上传表单 -->
+<form method="POST" id="uploadForm" class="card mb-4">
+<div class="card-header">➕ 上传新证据</div>
+<div class="card-body">
+<div class="row g-3">
+<div class="col-md-6">
+<label class="form-label">证据名称 <span class="text-danger">*</span></label>
+<input type="text" name="evidence_name" class="form-control" required placeholder="如：交通事故现场照片、车辆损失鉴定报告等">
+</div>
+<div class="col-md-6">
+<label class="form-label">证据类型 <span class="text-danger">*</span></label>
+<select name="evidence_type" class="form-select" required>
+<option value="photo" selected>📷 照片</option>
+<option value="report">📄 鉴定报告/文书</option>
+<option value="video">🎥 视频</option>
+<option value="document">📋 笔录/认定书等</option>
+</select>
+</div>
+<div class="col-md-6">
+<label class="form-label">文件选择 <span class="text-danger">*</span></label>
+<input type="file" name="files" class="form-control" required multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.mp4,.avi,.zip">
+</div>
+<div class="col-md-6">
+<label class="form-label">上传日期</label>
+<input type="date" name="upload_date" class="form-control" value="{{ '2026-04-29' }}">
+</div>
+<div class="col-12">
+<label class="form-label">备注说明</label>
+<textarea name="description" class="form-control" rows="2" placeholder="如：现场照片，包含碰撞点、刹车痕迹等..."></textarea>
+</div>
+<div class="col-12">
+<button type="submit" class="btn btn-primary">📤 上传文件</button>
+</div>
+</div>
+</div>
+</form>
+
+<!-- 证据列表 -->
+<div class="table-responsive">
+<h5>📋 证据材料列表</h5>
+<table class="table table-hover">
+<thead class="table-light">
+<tr>
+<th>名称</th>
+<th>类型</th>
+<th>上传日期</th>
+<th>说明</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody>
+{% for e in evidence %}
+<tr>
+<td>
+<span class="badge bg-{{ 'info' if e['evidence_type']=='photo' else 'secondary' if e['evidence_type']=='report' else 'danger' }}" style="margin-right:5px;">
+    {{ {'photo':'📷','report':'📄','video':'🎥','document':'📋'}[e['evidence_type']] }}
+</span>
+{{ e['evidence_name'] }}
+</td>
+<td><small>{{ {'photo':'照片','report':'鉴定报告','video':'视频','document':'文书笔录'}[e['evidence_type']] }}</small></td>
+<td>{{ e['upload_date'] or '-' }}</td>
+<td>{{ e['description'] or '-' }}</td>
+<td class="actions">
+<a href="{{ url_for('serve_upload', case_id=case_id, filename=e['file_path']) }}" target="_blank" class="btn btn-sm btn-info">👁️ 预览</a>
+<form action="{{ url_for('case.manage_evidence', case_id=case_id) }}" method="POST" style="display:inline;" onsubmit="return confirm('确定删除吗？');">
+<input type="hidden" name="action" value="delete">
+<input type="hidden" name="evidence_id" value="{{ e['id'] }}">
+<input type="hidden" name="file_path" value="{{ e['file_path'] }}">
+<button type="submit" class="btn btn-sm btn-danger">🗑️</button>
+</form>
+</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% if not evidence %}
+<div class="alert alert-info">暂无证据材料记录</div>
+{% endif %}
+</div>
+
+<!-- 案件信息 -->
+<div class="card mt-4">
+<div class="card-header">📋 案件信息</div>
+<div class="card-body">
+<p><strong>案号：</strong>{{ case['case_number'] }}</p>
+<p><strong>事故时间：</strong>{{ case['accident_time'] }}</p>
+<p><strong>地点：</strong>{{ case['accident_location'] }}</p>
+</div>
+</div>
+
+<div class="mt-4">
+<a href="{{ url_for('case.manage_parties', case_id=case_id) }}" class="btn btn-info">👥 管理当事人</a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="mt-3">
+{% for category, message in messages %}
+<div class="alert alert-{{ 'danger' if category == 'error' else 'success' }}">{{ message }}</div>
+{% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
+{% endblock %}

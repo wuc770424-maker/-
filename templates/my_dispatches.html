@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block title %}我的派单 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<style>
+/* 标签页样式优化 */
+.nav-tabs .nav-link {
+    color: #000 !important;
+    font-weight: bold;
+    font-size: 15px;
+    border: 2px solid transparent;
+}
+.nav-tabs .nav-link.active {
+    color: #000 !important;
+    font-weight: bold;
+    background-color: #fff;
+    border-color: #dee2e6 #dee2e6 #fff;
+}
+.nav-tabs .nav-link:hover {
+    color: #000 !important;
+    border-color: #e9ecef #e9ecef #dee2e6;
+}
+/* 徽章样式优化 */
+.badge {
+    font-size: 12px;
+    font-weight: bold;
+}
+</style>
+{% set is_dispatcher = session.get('role') == 'dispatcher' %}
+{% set is_officer = session.get('role') == 'officer' %}
+{% set status_filter = request.args.get('status', 'pending' if is_dispatcher else 'all') %}
+
+<h4>📬 {% if is_dispatcher %}单位派单列表{% else %}我的派单列表{% endif %}</h4>
+
+<!-- 标签页导航（调度员显示完整标签） -->
+{% if is_dispatcher %}
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if status_filter == 'pending' else '' }}"
+       href="{{ url_for('incident.my_dispatches', status='pending') }}">
+      🆕 待派单 <span class="badge bg-warning text-dark">{{ status_counts.pending }}</span>
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if status_filter == 'dispatched' else '' }}"
+       href="{{ url_for('incident.my_dispatches', status='dispatched') }}">
+      📤 已接单/已建案 <span class="badge bg-info">{{ status_counts.dispatched }}</span>
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if status_filter == 'processing' else '' }}"
+       href="{{ url_for('incident.my_dispatches', status='processing') }}">
+      ⏳ 处理中 <span class="badge bg-primary">{{ status_counts.processing }}</span>
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if status_filter == 'done' else '' }}"
+       href="{{ url_for('incident.my_dispatches', status='done') }}">
+      ✅ 已完成 <span class="badge bg-success">{{ status_counts.done }}</span>
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if status_filter == 'all' else '' }}"
+       href="{{ url_for('incident.my_dispatches', status='all') }}">
+      📋 全部 <span class="badge bg-secondary">{{ status_counts.pending + status_counts.dispatched + status_counts.processing + status_counts.done }}</span>
+    </a>
+  </li>
+</ul>
+{% endif %}
+
+<!-- 状态说明 -->
+{% if status_filter == 'pending' and is_dispatcher %}
+<div class="alert alert-warning mt-2" role="alert">
+  <i class="text-warning">●</i> 以下是指挥中心派发给本单位的案件（含未接单的派发），请关注处理进度
+</div>
+{% elif status_filter == 'dispatched' and is_dispatcher %}
+<div class="alert alert-info mt-2" role="alert">
+  <strong>📤 已接单/已建案</strong> - 显示民警已接单或已建案的记录
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+{% if session.get('role') == 'admin' %}
+<!-- 管理员：显示单位筛选 -->
+<div class="mb-3">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-auto">
+      <label class="form-label small text-muted mb-0">处理单位</label>
+      <select name="unit" class="form-select">
+        <option value="">全部单位</option>
+        <option value="事故队1">事故队1</option>
+        <option value="事故队2">事故队2</option>
+        <option value="一中队">一中队</option>
+        <option value="二中队">二中队</option>
+        <option value="三中队">三中队</option>
+        <option value="四中队">四中队</option>
+        <option value="机动队">机动队</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <button type="submit" class="btn btn-outline-secondary btn-sm">筛选</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="table-responsive mt-3">
+<table class="table table-striped table-hover" id="dispatchesTable">
+  <thead class="table-dark">
+    <tr>
+      <th>接警单号</th>
+      <th>接警时间</th>
+      <th>地点</th>
+      <th>类型</th>
+      <th>办案组</th>
+      {% if not is_dispatcher %}
+      <th>办案民警</th>
+      {% endif %}
+      <th>状态</th>
+      <th>档案号</th>
+      <th>派发时间</th>
+      {% if is_dispatcher %}
+      <th>处理时长</th>
+      {% endif %}
+      <th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for inc in incidents %}
+  <tr data-dispatched-at="{{ inc.dispatched_at or '' }}" 
+      data-status="{{ inc.status }}"
+      class="{{ 'table-danger' if inc.status == 'dispatched' and is_officer else ('table-warning' if inc.status == 'unit_assigned' else ('table-info' if inc.status == 'dispatched' else ('table-success' if inc.status == 'case_created' else ''))) }}">
+    <td><a href="{{ url_for('incident.incident_detail', iid=inc.id) }}">{{ inc.incident_number }}</a></td>
+    <td>{{ inc.received_at.replace('T', ' ') }}</td>
+    <td>{{ inc.location }}</td>
+    <td>
+      {% set type_labels = {'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'酒驾','ebike':'电动车','rear_end':'追尾事故','scrape':'刮擦事故','multi_vehicle':'多车碰撞'} %}
+      {{ type_labels.get(inc.incident_type, inc.incident_type) }}
+    </td>
+    <td>{{ inc.dispatched_group_name.strip() if inc.dispatched_group_name else (inc.assigned_unit or '--') }}</td>
+    {% if not is_dispatcher %}
+    <td>{{ inc.dispatched_to_name or '-' }}</td>
+    {% endif %}
+    <td>
+      {% if inc.status == 'pending' %}
+        <span class="badge bg-warning text-dark">未派发</span>
+      {% elif inc.status == 'unit_assigned' %}
+        <span class="badge bg-primary">待派民警</span>
+      {% elif inc.status == 'dispatched' %}
+        <span class="badge bg-warning text-dark">待接单</span>
+      {% elif inc.status == 'accepted' %}
+        <span class="badge bg-secondary">已接单</span>
+      {% elif inc.status == 'case_created' %}
+        <span class="badge bg-success">已建案</span>
+      {% else %}
+        <span class="badge bg-light text-dark">{{ inc.status }}</span>
+      {% endif %}
+    </td>
+    <td>{{ inc.archive_no or '-' }}</td>
+    <td>{{ inc.dispatched_at or '-' }}</td>
+    {% if is_dispatcher %}
+    <td class="duration-cell">
+      {% if inc.dispatched_at %}
+        <span class="badge bg-secondary">计算中...</span>
+      {% else %}
+        -
+      {% endif %}
+    </td>
+    {% endif %}
+    <td>
+      {% if inc.status == 'pending' %}
+        <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-warning">派发</a>
+      {% elif inc.status == 'unit_assigned' %}
+        <span class="badge bg-primary">待派民警</span>
+      {% elif inc.status in ('accepted', 'case_created') %}
+        <span class="badge bg-success">已派发</span>
+      {% endif %}
+      {% if is_dispatcher %}
+      <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#dispatchOfficerModal{{ inc.id }}">派民警</button>
+      {% endif %}
+      {% if inc.status == 'dispatched' %}
+      <button type="button" class="btn btn-sm btn-outline-info ms-1" onclick="showDispatchTransfer({{ inc.id }})">🔄 流转</button>
+      {% endif %}
+      {% if inc.status == 'dispatched' and is_officer %}
+      <form method="post" action="{{ url_for('incident.accept_incident', iid=inc.id) }}" class="d-inline">
+        <button type="submit" class="btn btn-sm btn-success">✅ 接单</button>
+      </form>
+      {% endif %}
+      {% if inc.status == 'accepted' and is_officer %}
+      <a href="{{ url_for('incident.create_case_from_incident', iid=inc.id) }}" class="btn btn-sm btn-primary">📋 建案</a>
+      {% endif %}
+      {% if inc.status in ('accepted', 'dispatched') and session.get('role') == 'admin' %}
+      <a href="{{ url_for('incident.create_case_from_incident', iid=inc.id) }}" class="btn btn-sm btn-primary">📋 建案</a>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="{{ 11 if is_dispatcher else 10 }}" class="text-center text-muted">暂无派单</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<!-- 调度员派发给民警弹窗 -->
+{% for inc in incidents %}
+{% if is_dispatcher %}
+<div class="modal fade" id="dispatchOfficerModal{{ inc.id }}" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-warning text-dark">
+        <h5 class="modal-title">👮 派发给办案组 - {{ inc.incident_number }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" action="{{ url_for('incident.dispatch_incident', iid=inc.id) }}">
+        <div class="modal-body">
+          <p class="text-muted mb-3">请选择派发给哪个办案组</p>
+          <div class="mb-3">
+            <label class="form-label">选择办案组</label>
+            <select id="officer-select-{{ inc.id }}" name="officer_id" class="form-select" required>
+              <option value="">-- 选择办案组 --</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-warning">确认派发</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endfor %}
+
+<script>
+// 计算处理时长
+function calculateDuration() {
+  const rows = document.querySelectorAll('#dispatchesTable tbody tr[data-dispatched-at]');
+  const now = new Date();
+  
+  rows.forEach(row => {
+    const dispatchedAtStr = row.getAttribute('data-dispatched-at');
+    const status = row.getAttribute('data-status');
+    const durationCell = row.querySelector('.duration-cell');
+    
+    if (!dispatchedAtStr || !durationCell) return;
+    
+    const dispatchedAt = new Date(dispatchedAtStr.replace(' ', 'T'));
+    const diffMs = now - dispatchedAt;
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+    const diffDays = Math.floor(diffHours / 24);
+    
+    let durationText = '';
+    let badgeClass = 'bg-success';
+    
+    if (diffDays > 0) {
+      durationText = diffDays + '天' + (diffHours % 24) + '小时';
+      if (diffDays >= 3) {
+        badgeClass = 'bg-danger';
+      } else if (diffDays >= 1) {
+        badgeClass = 'bg-warning';
+      }
+    } else {
+      durationText = diffHours + '小时';
+      if (diffHours >= 24) {
+        badgeClass = 'bg-warning';
+      } else {
+        badgeClass = 'bg-success';
+      }
+    }
+    
+    // 根据状态显示不同信息
+    let statusText = '';
+    if (status === 'dispatched') {
+      statusText = ' (待接单)';
+    } else if (status === 'accepted') {
+      statusText = ' (已接单)';
+    } else if (status === 'case_created') {
+      statusText = ' (已建案)';
+    }
+    
+    durationCell.innerHTML = '<span class="badge ' + badgeClass + '">' + durationText + statusText + '</span>';
+  });
+}
+
+// 页面加载时计算时长
+document.addEventListener('DOMContentLoaded', function() {
+  calculateDuration();
+  
+  // 每30秒刷新一次时长显示
+  setInterval(calculateDuration, 30000);
+  
+  // 加载办案组列表
+  const groupOrder = ['办案一组','办案二组','办案三组','办案四组','办案五组','办案六组','办案七组','办案八组'];
+  {% for inc in incidents %}
+  {% if is_dispatcher %}
+  fetch("{{ url_for('incident.get_officers_by_unit', unit=inc.assigned_unit) }}")
+    .then(r => r.json())
+    .then(data => {
+      const sel = document.getElementById('officer-select-{{ inc.id }}');
+      if (!sel) return;
+      // 只取每个组的组长账号（username == unit）作为选项
+      const groups = {};
+      data.forEach(o => {
+        if (o.username === o.unit) groups[o.unit] = o.id;
+      });
+      groupOrder.forEach(unit => {
+        if (!groups[unit]) return;
+        const opt = document.createElement('option');
+        opt.value = groups[unit];
+        opt.textContent = unit;
+        sel.appendChild(opt);
+      });
+    });
+  {% endif %}
+  {% endfor %}
+});
+</script>
+
+<!-- 办案组流转弹窗 -->
+<div class="modal fade" id="transferDispatchModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<form method="POST" id="transferDispatchForm">
+<div class="modal-header bg-info text-white">
+  <h5 class="modal-title">🔄 办案组流转</h5>
+  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+</div>
+<div class="modal-body">
+  <p class="small text-muted" id="transferDispatchInfo">加载中...</p>
+  <div class="mb-3">
+    <label class="form-label">流转至 <span class="text-danger">*</span></label>
+    <select name="target_unit" class="form-select" required>
+      <option value="">-- 请选择目标办案组 --</option>
+      <option value="办案一组">办案一组</option><option value="办案二组">办案二组</option>
+      <option value="办案三组">办案三组</option><option value="办案四组">办案四组</option>
+      <option value="办案五组">办案五组</option><option value="办案六组">办案六组</option>
+      <option value="办案七组">办案七组</option><option value="办案八组">办案八组</option>
+    </select>
+  </div>
+
+  <div class="alert alert-warning small mb-0">
+    <strong>⚠️ 确认流转？</strong>流转后待接单案件将移至目标办案组名下。
+  </div>
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+  <button type="submit" class="btn btn-info">🔄 确认流转</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+<script>
+function showDispatchTransfer(incId) {
+  document.getElementById('transferDispatchForm').action = '/incident/' + incId + '/unit_transfer';
+  document.getElementById('transferDispatchInfo').innerHTML = '接警单 ID: <strong>' + incId + '</strong>，当前状态：待接单';
+  var modal = new bootstrap.Modal(document.getElementById('transferDispatchModal'));
+  modal.show();
+}
+</script>
+{% endblock %}

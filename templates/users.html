@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}用户管理 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4>👥 用户管理</h4>
+        <a href="{{ url_for('user.add_user') }}" class="btn btn-primary btn-sm">➕ 新增用户</a>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    {% for category, message in messages %}
+    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+    <div class="table-responsive">
+    <table class="table table-bordered table-hover">
+        <thead class="table-light">
+            <tr>
+                <th>ID</th>
+                <th>用户名</th>
+                <th>角色</th>
+                <th>单位</th>
+                <th>创建时间</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for u in users %}
+            <tr>
+                <td>{{ u.id }}</td>
+                <td>{{ u.username }}</td>
+                <td>
+                    {% if u.role == 'admin' %}🔴 管理员
+                    {% elif u.role == 'reviewer' %}🟡 中队长
+                    {% elif u.role == 'statistician' %}🟣 统计员
+                    {% elif u.role == 'officer' %}🟢 办案员
+                    {% elif u.role == 'clerk' %}🔵 录入员
+                    {% elif u.role == 'command' %}📡 指挥中心
+                    {% elif u.role == 'dispatcher' %}📋 {{ u.unit }}调度
+                    {% elif u.role == 'video_officer' %}🎥 视频快处
+                    {% else %}{{ u.role }}
+                    {% endif %}
+                </td>
+                <td>{{ u.unit or '-' }}</td>
+                <td>{{ u.created_at[:19] if u.created_at else '' }}</td>
+                <td>
+                    <a href="{{ url_for('user.edit_user', user_id=u.id) }}" class="btn btn-sm btn-outline-primary">编辑</a>
+                    {% if u.id != session['user_id'] %}
+                    <form method="POST" action="{{ url_for('user.delete_user', user_id=u.id) }}" style="display:inline;" onsubmit="return confirm('确认删除用户 {{ u.username }}？')">
+                        <button class="btn btn-sm btn-outline-danger">删除</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="6" class="text-center text-muted">暂无用户</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}申请修改 - {{ case['case_number'] }} - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4>📝 申请修改案件</h4>
+  <a href="{{ url_for('case.edit_case', case_id=case['id']) }}" class="btn btn-secondary">← 返回</a>
+</div>
+<p class="text-muted small">修改申请提交后，需调度员或中队长审批通过方可生效。请在下方修改案件信息，并填写申请理由。</p>
+
+<form method="POST">
+  <div id="duplicate-warning" style="display:none;"></div>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label">案号</label>
+      <input type="text" class="form-control" value="{{ case['case_number'] }}" disabled>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">事故发生时间 <span class="text-danger">*</span></label>
+      <input type="datetime-local" name="accident_time" class="form-control" value="{{ (case['accident_time'] or '').replace(' ', 'T')[:16] }}" required>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">事故地点</label>
+      <input type="text" name="accident_location" class="form-control" value="{{ case['accident_location'] or '' }}">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">案件状态</label>
+      <select name="case_status" class="form-select">
+        <option value="under_investigation" {% if case['case_status']=='under_investigation' %}selected{% endif %}>调查中</option>
+        <option value="assigned" {% if case['case_status']=='assigned' %}selected{% endif %}>已定责</option>
+        <option value="closed" {% if case['case_status']=='closed' %}selected{% endif %}>已结案</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">案件类型</label>
+      <select name="case_type" class="form-select">
+        <option value="property_damage" {% if case['case_type']=='property_damage' %}selected{% endif %}>财产损失事故</option>
+        <option value="collision" {% if case['case_type']=='collision' %}selected{% endif %}>碰撞事故</option>
+        <option value="injury" {% if case['case_type']=='injury' %}selected{% endif %}>伤人事故</option>
+        <option value="fatality" {% if case['case_type']=='fatality' %}selected{% endif %}>死亡事故</option>
+        <option value="multi_vehicle" {% if case['case_type']=='multi_vehicle' %}selected{% endif %}>多车碰撞事故</option>
+        <option value="single_vehicle" {% if case['case_type']=='single_vehicle' %}selected{% endif %}>单车事故</option>
+        <option value="pedestrian" {% if case['case_type']=='pedestrian' %}selected{% endif %}>行人事故</option>
+        <option value="hit_and_run" {% if case['case_type']=='hit_and_run' %}selected{% endif %}>逃逸事故</option>
+        <option value="drunk_driving" {% if case['case_type']=='drunk_driving' %}selected{% endif %}>饮酒驾车事故</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">定责书号</label>
+      <input type="text" name="settlement_number" class="form-control" value="{{ case['settlement_number'] or '' }}">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">办案人员</label>
+      <input type="text" name="officer_name" class="form-control" value="{{ case['officer_name'] or '' }}">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">涉事车辆牌照</label>
+      <input type="text" name="vehicle_plates" class="form-control" value="{{ case['vehicle_plates'] or '' }}" placeholder="多个车牌用逗号分隔">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">双方联系方式</label>
+      <input type="text" name="contact_info" class="form-control" value="{{ case['contact_info'] or '' }}" placeholder="当事人联系电话">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">车辆状态</label>
+      <select name="vehicle_impounded" class="form-select">
+        <option value="no" {% if case['vehicle_impounded']=='no' or not case['vehicle_impounded'] %}selected{% endif %}>未扣留</option>
+        <option value="impounded" {% if case['vehicle_impounded']=='impounded' %}selected{% endif %}>已扣留</option>
+        <option value="released" {% if case['vehicle_impounded']=='released' %}selected{% endif %}>已放行</option>
+      </select>
+    </div>
+    <div class="col-12">
+      <label class="form-label">案情描述</label>
+      <textarea name="description" class="form-control" rows="4" placeholder="详细描述事故经过、责任认定等情况...">{{ case['description'] or '' }}</textarea>
+    </div>
+    <div class="col-12">
+      <label class="form-label">申请理由 <span class="text-danger">*</span></label>
+      <textarea name="reason" class="form-control" rows="2" placeholder="请填写修改理由（必填）" required></textarea>
+    </div>
+    <div class="col-12 mt-3">
+      <button type="submit" class="btn btn-primary">📨 提交修改申请</button>
+      <a href="{{ url_for('case.edit_case', case_id=case['id']) }}" class="btn btn-secondary ms-2">取消</a>
+    </div>
+  </div>
+</form>
+
+{% block scripts %}
+<script>
+function checkDuplicate() {
+    const platesInput = document.querySelector('input[name="vehicle_plates"]');
+    const timeInput = document.querySelector('input[name="accident_time"]');
+    const warningDiv = document.getElementById('duplicate-warning');
+    if (!platesInput || !timeInput || !warningDiv) return;
+    const plates = platesInput.value.trim();
+    const time = timeInput.value;
+    if (!plates || !time) { warningDiv.style.display = 'none'; return; }
+    const url = '/api/check_duplicate?accident_time=' + encodeURIComponent(time) + '&vehicle_plates=' + encodeURIComponent(plates) + '&exclude_id={{ case["id"] }}';
+    fetch(url)
+        .then(res => res.json())
+        .then(data => {
+            if (data.count > 0) {
+                let html = '<div class="alert alert-warning"><strong>⚠️ 提示：以下案件车辆信息重叠！</strong><ul>';
+                for (let c of data.cases) {
+                    html += '<li>案号 <a href="/case/' + c.id + '/edit">' + c.case_number + '</a>：' + c.accident_time + '，车辆：' + c.vehicle_plates + '</li>';
+                }
+                html += '</ul></div>';
+                warningDiv.innerHTML = html;
+                warningDiv.style.display = 'block';
+            } else {
+                warningDiv.style.display = 'none';
+            }
+        })
+        .catch(() => { warningDiv.style.display = 'none'; });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const inp = document.querySelector('input[name="accident_time"]');
+    if (!inp) return;
+    let v = inp.value || '';
+    if (v.length === 10) {
+        inp.value = v + 'T00:00';
+    } else if (v.includes(' ')) {
+        inp.value = v.replace(' ', 'T').slice(0, 16);
+    } else if (v.includes('T')) {
+        inp.value = v.slice(0, 16);
+    }
+
+    // 实时查重
+    const platesInput = document.querySelector('input[name="vehicle_plates"]');
+    const timeInput = document.querySelector('input[name="accident_time"]');
+    if (platesInput) {
+        platesInput.addEventListener('input', checkDuplicate);
+        platesInput.addEventListener('blur', checkDuplicate);
+    }
+    if (timeInput) {
+        timeInput.addEventListener('input', checkDuplicate);
+        timeInput.addEventListener('change', checkDuplicate);
+    }
+});
+</script>
+{% endblock %}
+{% endblock %}

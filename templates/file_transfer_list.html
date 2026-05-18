@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}借调申请列表 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<h4 class="mb-3">📋 档案借调申请列表</h4>
+
+{% if transfers %}
+<div class="table-responsive">
+  <table class="table table-sm table-hover">
+    <thead class="table-light">
+      <tr>
+        <th>序号</th>
+        <th>案号</th>
+        <th>借调人</th>
+        <th>单位</th>
+        <th>原因</th>
+        <th>借调日期</th>
+        <th>归还日期</th>
+        <th>状态</th>
+        <th>申请时间</th>
+        <th>申请人</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in transfers %}
+      <tr>
+        <td>{{ t['id'] }}</td>
+        <td>{{ t['case_number'] }}</td>
+        <td>{{ t['requester_name'] }}</td>
+        <td>{{ t['requester_unit'] }}</td>
+        <td>{{ t['reason'][:30] }}{% if t['reason']|length > 30 %}…{% endif %}</td>
+        <td>{{ t['borrow_date'][:10] if t['borrow_date'] else '-' }}</td>
+        <td>
+          {{ t['expected_return_date'][:10] if t['expected_return_date'] else '-' }}
+          {% if t['expected_return_date'] %}
+            {% set today = ''|string() %} {# placeholder #}
+            {% if t['expected_return_date'] < '' %}
+            {% endif %}
+          {% endif %}
+        </td>
+        <td>
+          {% set s = t['status'] %}
+          {% if s == 'registered' %}
+            <span class="badge bg-success">已登记</span>
+          {% elif s == 'pending' %}
+            <span class="badge bg-warning text-dark">待处理</span>
+          {% elif s == 'returned' %}
+            <span class="badge bg-info">已归还</span>
+          {% elif s == 'rejected' %}
+            <span class="badge bg-secondary">已驳回</span>
+          {% else %}
+            <span class="badge bg-light text-dark">{{ s }}</span>
+          {% endif %}
+        </td>
+        <td>{{ t['created_at'][:16] if t['created_at'] else '-' }}</td>
+        <td>{{ t['creator_name'] or '-' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="text-muted small">共 {{ transfers|length }} 条记录</p>
+{% else %}
+<div class="alert alert-info">暂无借调申请</div>
+{% endif %}
+<a href="{{ url_for('case.file_transfer') }}" class="btn btn-outline-primary">← 返回档案借调</a>
+{% endblock %}

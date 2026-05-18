@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}操作日志 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<div class="container-fluid mt-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">操作日志</h4>
+    <div>
+      <a href="/system_settings" class="btn btn-outline-secondary btn-sm">← 系统设置</a>
+      <form method="POST" action="/system_settings" style="display:inline">
+        <input type="hidden" name="action" value="export_logs">
+        <button type="submit" class="btn btn-outline-primary btn-sm">导出CSV</button>
+      </form>
+    </div>
+  </div>
+  <p class="text-muted small">共 {{ total }} 条操作记录</p>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover table-bordered">
+      <thead class="table-light">
+        <tr>
+          <th style="width:50px">#</th>
+          <th style="width:160px">时间</th>
+          <th style="width:100px">操作人</th>
+          <th style="width:100px">操作类型</th>
+          <th>操作详情</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>{{ log.id }}</td>
+          <td class="text-nowrap">{{ log.created_at }}</td>
+          <td>{{ log.username or '系统' }}</td>
+          <td><span class="badge bg-secondary">{{ log.action }}</span></td>
+          <td>{{ log.message }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted">暂无操作记录</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <!-- 分页 -->
+  <nav>
+    <ul class="pagination pagination-sm justify-content-center">
+      <li class="page-item {{ 'disabled' if page <= 1 }}">
+        <a class="page-link" href="/operation_logs?page={{ page-1 }}">上一页</a>
+      </li>
+      {% for p in range(1, total_pages+1) %}
+      <li class="page-item {{ 'active' if p == page }}">
+        <a class="page-link" href="/operation_logs?page={{ p }}">{{ p }}</a>
+      </li>
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if page >= total_pages }}">
+        <a class="page-link" href="/operation_logs?page={{ page+1 }}">下一页</a>
+      </li>
+    </ul>
+  </nav>
+</div>
+{% endblock %}

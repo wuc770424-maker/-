@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}我的案件 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+
+<h4 class="mb-3">📁 我的案件</h4>
+<p class="text-muted">以下是您创建/接单的所有案件，便于随时查看处理状态。</p>
+
+{% if cases %}
+<div class="table-responsive">
+<table class="table table-hover">
+<thead class="table-light">
+<tr>
+  <th>案号</th>
+  <th>事故时间</th>
+  <th>地点</th>
+  <th>状态</th>
+  <th>类型</th>
+  <th>当事人数</th>
+  <th>创建日期</th>
+  <th>操作</th>
+</tr>
+</thead>
+<tbody>
+{% for c in cases %}
+<tr>
+  <td><span class="badge bg-primary">{{ c['case_number'] }}</span></td>
+  <td>{{ c['accident_time'] }}</td>
+  <td><span title="{{ c['accident_location'] }}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;display:inline-block;">{{ c['accident_location'][:30] }}</span></td>
+  <td>
+    {% set status_labels = {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'} %}
+    {% set status_colors = {'under_investigation':'warning','assigned':'info','closed':'success'} %}
+    <span class="badge bg-{{ status_colors.get(c['case_status'], 'secondary') }}">
+      {{ status_labels.get(c['case_status'], c['case_status']) }}
+    </span>
+    {% if c['has_pending_review'] %}
+      <span class="badge bg-info ms-1" title="等待调度审核{{ '定责' if c['pending_review_type']=='assigned' else '结案' }}">
+        待审核
+      </span>
+    {% endif %}
+  </td>
+  <td>
+    {% set type_labels = {'property_damage':'财产损失事故','collision':'碰撞事故','injury':'伤人事故','fatality':'死亡事故',
+                       'multi_vehicle':'多车碰撞事故','single_vehicle':'单车事故','pedestrian':'行人事故',
+                       'hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故','ebike':'电动车事故'} %}
+    <span class="badge bg-secondary">{{ type_labels.get(c['case_type'], c['case_type']) }}</span>
+  </td>
+  <td>{{ c['parties_count'] or 0 }}</td>
+  <td>{{ c['created_at'] }}</td>
+  <td>
+    {% if c['case_status'] == 'closed' %}
+    <a href="{{ url_for('case.request_edit_case', case_id=c['id']) }}" class="btn btn-sm btn-outline-primary">✏️ 申请修改</a>
+    {% else %}
+    <a href="{{ url_for('case.edit_case', case_id=c['id']) }}" class="btn btn-sm btn-warning">✏️ 编辑</a>
+    {% endif %}
+  </td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<div class="alert alert-info">您还没有创建任何案件。</div>
+{% endif %}
+
+
+{% endblock %}

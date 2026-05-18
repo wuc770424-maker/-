@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}案件统计分析 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<h4 class="mb-3">📊 案件统计分析</h4>
+<form method="GET" action="{{ url_for('analysis') }}" class="row g-3 mb-4">
+  <div class="col-md-3">
+    <label class="form-label">起始日期</label>
+    <input type="date" name="start_date" class="form-control" value="{{ filters.start_date or '' }}">
+  </div>
+  <div class="col-md-3">
+    <label class="form-label">结束日期</label>
+    <input type="date" name="end_date" class="form-control" value="{{ filters.end_date or '' }}">
+  </div>
+  <div class="col-md-3 d-flex align-items-end">
+    <button type="submit" class="btn btn-primary w-100 mb-2">🔎 筛选</button>
+  </div>
+  <div class="col-md-3 d-flex align-items-end">
+    <a href="{{ url_for('analysis') }}" class="btn btn-outline-secondary w-100 mb-2">↺ 重置</a>
+  </div>
+</form>
+
+<hr>
+
+<div class="row g-4 mt-2">
+  <!-- 案件类型分布 -->
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">📉 案件类型分布</div>
+      <div class="card-body"><canvas id="typeChart"></canvas></div>
+    </div>
+  </div>
+  <!-- 案件状态分布 -->
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">📊 案件状态分布</div>
+      <div class="card-body"><canvas id="statusChart"></canvas></div>
+    </div>
+  </div>
+  <!-- 时间趋势 -->
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">📈 案件时间趋势（按日）</div>
+      <div class="card-body"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<hr class="my-4">
+<h5>📋 详细数据</h5>
+<!-- 类型统计表格 -->
+<div class="card mb-4">
+  <div class="card-header">📁 按类型统计</div>
+  <div class="card-body p-0">
+    <table class="table table-sm table-hover mb-0">
+      <thead class="table-light"><tr><th>类型</th><th>数量</th></tr></thead>
+      <tbody>
+      {% for r in stats.type_stats %}
+        <tr><td>{{ {'property_damage':'财产损失事故','injury':'伤人事故','fatality':'死亡事故','collision':'碰撞事故','multi_vehicle':'多车碰撞事故','single_vehicle':'单车事故','pedestrian':'行人事故','hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故'}.get(r.type, r.type) }}</td><td>{{ r.cnt }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<!-- 状态统计表格 -->
+<div class="card">
+  <div class="card-header">📁 按状态统计</div>
+  <div class="card-body p-0">
+    <table class="table table-sm table-hover mb-0">
+      <thead class="table-light"><tr><th>状态</th><th>数量</th></tr></thead>
+      <tbody>
+      {% for r in stats.status_stats %}
+        <tr><td>{{ {'pending':'待处理','under_investigation':'调查中','in_mediation':'调解中','closed':'已结案'}.get(r.status, r.status) }}</td><td>{{ r.cnt }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+  const typeLabels = {
+    'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞',
+    'multi_vehicle':'多车碰撞','single_vehicle':'单车',
+    'pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒'
+  };
+  const statusLabels = {
+    'pending':'待处理','under_investigation':'调查中',
+    'in_mediation':'调解中','closed':'已结案'
+  };
+  const COLORS = ['#1976d2','#e65100','#c2185b','#388e3c','#fbc02d','#7b1fa2','#0288d1','#c62828','#888'];
+
+  // 案件类型饼图
+  const td = {{ stats.type_stats | tojson }};
+  new Chart(document.getElementById('typeChart'), {
+    type:'pie',
+    data:{
+      labels: td.map(d => typeLabels[d.type]||d.type),
+      datasets:[{ data: td.map(d=>d.cnt), backgroundColor: COLORS }]
+    },
+    options:{ responsive:true, plugins:{ legend:{ position:'bottom' } } }
+  });
+
+  // 案件状态柱状图
+  const sd = {{ stats.status_stats | tojson }};
+  new Chart(document.getElementById('statusChart'), {
+    type:'bar',
+    data:{
+      labels: sd.map(d => statusLabels[d.status]||d.status),
+      datasets:[{ label:'数量', data: sd.map(d=>d.cnt), backgroundColor: COLORS }]
+    },
+    options:{ responsive:true, plugins:{ legend:{ display:false } } }
+  });
+
+  // 时间趋势折线图
+  const trend = {{ stats.trend | tojson }};
+  new Chart(document.getElementById('trendChart'), {
+    type:'line',
+    data:{
+      labels: trend.map(d=>d.date),
+      datasets:[{ label:'案件数', data: trend.map(d=>d.cnt), borderColor:'#1976d2', backgroundColor:'rgba(25,118,210,0.1)', tension:0.3, fill:true }]
+    },
+    options:{ responsive:true }
+  });
+})();
+</script>
+{% endblock %}
+{% endblock %}

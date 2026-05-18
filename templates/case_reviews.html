@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}定责/结案审核 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4>
+    📋 定责 / 结案审核
+    {% if pending_count > 0 %}
+    <span class="badge bg-danger ms-2">{{ pending_count }} 待审核</span>
+    {% endif %}
+  </h4>
+  <a href="{{ url_for('index') }}" class="btn btn-secondary btn-sm">← 返回首页</a>
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-body py-2">
+    <p class="mb-0 text-muted small">
+      <i class="bi bi-info-circle"></i>
+      办案一组至八组的定责/结案申请须经调度审核，<strong>核对纸质文件无误后</strong>方可审核通过，案件状态才会正式变更。
+    </p>
+  </div>
+</div>
+
+<!-- 状态筛选 -->
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item">
+    <a class="nav-link {% if status_filter=='pending' %}active{% endif %}"
+       href="{{ url_for('case.case_reviews', status='pending') }}">
+      待审核
+      {% if pending_count > 0 %}<span class="badge bg-danger ms-1">{{ pending_count }}</span>{% endif %}
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if status_filter=='approved' %}active{% endif %}"
+       href="{{ url_for('case.case_reviews', status='approved') }}">已通过</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if status_filter=='rejected' %}active{% endif %}"
+       href="{{ url_for('case.case_reviews', status='rejected') }}">已驳回</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if status_filter=='all' %}active{% endif %}"
+       href="{{ url_for('case.case_reviews', status='all') }}">全部</a>
+  </li>
+</ul>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+{% for category, message in messages %}
+<div class="alert alert-{{ 'danger' if category=='error' else ('info' if category=='info' else ('warning' if category=='warning' else 'success')) }} alert-dismissible fade show" role="alert">
+  {{ message }}
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endfor %}
+{% endif %}
+{% endwith %}
+
+{% if reviews %}
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+  <thead class="table-light">
+    <tr>
+      <th>案号</th>
+      <th>申请类型</th>
+      <th>申请人</th>
+      <th>所属组</th>
+      <th>事故地点</th>
+      <th>申请时间</th>
+      <th>状态</th>
+      <th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for r in reviews %}
+  <tr>
+    <td>
+      <a href="{{ url_for('case.edit_case', case_id=r['case_id']) }}" class="fw-bold text-decoration-none">
+        {{ r['case_number'] }}
+      </a>
+    </td>
+    <td>
+      {% if r['request_type'] == 'assigned' %}
+        <span class="badge bg-warning text-dark">已定责</span>
+      {% else %}
+        <span class="badge bg-success">已结案</span>
+      {% endif %}
+    </td>
+    <td>{{ r['requester_name'] }}</td>
+    <td><span class="badge bg-secondary">{{ r['requester_unit'] }}</span></td>
+    <td class="text-truncate" style="max-width:120px;" title="{{ r['accident_location'] }}">{{ r['accident_location'] }}</td>
+    <td class="text-nowrap">{{ r['requested_at'][:16] if r['requested_at'] else '-' }}</td>
+    <td>
+      {% if r['status'] == 'pending' %}
+        <span class="badge bg-primary">⏳ 待审核</span>
+      {% elif r['status'] == 'approved' %}
+        <span class="badge bg-success">✅ 已通过</span>
+      {% else %}
+        <span class="badge bg-danger">❌ 已驳回</span>
+      {% endif %}
+    </td>
+    <td>
+      {% if r['status'] == 'pending' and session['role'] in ('dispatcher', 'admin') %}
+      <button class="btn btn-sm btn-outline-success me-1"
+              data-bs-toggle="modal"
+              data-bs-target="#approveModal{{ r['id'] }}">
+        ✅ 审核通过
+      </button>
+      <button class="btn btn-sm btn-outline-danger"
+              data-bs-toggle="modal"
+              data-bs-target="#rejectModal{{ r['id'] }}">
+        ❌ 驳回
+      </button>
+      {% else %}
+      <span class="text-muted small">
+        {% if r['reviewer_name'] %}{{ r['reviewer_name'] }}{% endif %}
+        {% if r['reviewed_at'] %} · {{ r['reviewed_at'][:16] }}{% endif %}
+      </span>
+      {% endif %}
+    </td>
+  </tr>
+
+  <!-- 申请备注行（如有） -->
+  {% if r['requester_note'] %}
+  <tr class="table-light">
+    <td colspan="8" class="py-1 ps-4 text-muted small">
+      💬 申请备注：{{ r['requester_note'] }}
+      {% if r['reviewer_comment'] %}
+        &nbsp;｜&nbsp; 🔍 审核意见：{{ r['reviewer_comment'] }}
+      {% endif %}
+    </td>
+  </tr>
+  {% endif %}
+
+  <!-- 审核通过弹窗 -->
+  {% if r['status'] == 'pending' %}
+  <div class="modal fade" id="approveModal{{ r['id'] }}" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header bg-success bg-opacity-10">
+          <h5 class="modal-title">✅ 审核通过确认</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form method="POST" action="{{ url_for('case.approve_case_review', review_id=r['id']) }}">
+        <div class="modal-body">
+          <p>案件：<strong>{{ r['case_number'] }}</strong></p>
+          <p>
+            申请将案件标记为：
+            <span class="badge {% if r['request_type']=='assigned' %}bg-warning text-dark{% else %}bg-success{% endif %} fs-6">
+              {% if r['request_type'] == 'assigned' %}已定责{% else %}已结案{% endif %}
+            </span>
+          </p>
+          <div class="alert alert-warning py-2 small">
+            <strong>⚠️ 请确认已核对对应纸质文件原件！</strong><br>
+            审核通过后案件状态将立即变更，不可撤销。
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">审核意见 <span class="text-danger">*</span></label>
+            <select name="reviewer_comment" class="form-select" required>
+              <option value="">-- 请选择 --</option>
+              <option value="纸质材料齐全，核对无误，审核通过">纸质材料齐全，核对无误，审核通过</option>
+              <option value="已核对纸质文件，信息一致，审核通过">已核对纸质文件，信息一致，审核通过</option>
+              <option value="定责书及证据材料齐全，审核通过">定责书及证据材料齐全，审核通过</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-success">确认审核通过</button>
+        </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 驳回弹窗 -->
+  <div class="modal fade" id="rejectModal{{ r['id'] }}" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header bg-danger bg-opacity-10">
+          <h5 class="modal-title">❌ 驳回申请</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form method="POST" action="{{ url_for('case.reject_case_review', review_id=r['id']) }}">
+        <div class="modal-body">
+          <p>案件：<strong>{{ r['case_number'] }}</strong>（{{ r['requester_unit'] }} · {{ r['requester_name'] }}）</p>
+          <div class="mb-3">
+            <label class="form-label fw-bold">驳回理由 <span class="text-danger">*</span></label>
+            <select name="reviewer_comment" class="form-select" required>
+              <option value="">-- 请选择驳回原因 --</option>
+              <option value="资料不齐">资料不齐</option>
+              <option value="材料错误">材料错误</option>
+              <option value="纸质文件未签字">纸质文件未签字</option>
+              <option value="定责书编号有误">定责书编号有误</option>
+              <option value="当事人信息不符">当事人信息不符</option>
+              <option value="事故类型选择错误">事故类型选择错误</option>
+              <option value="证据不充分">证据不充分</option>
+              <option value="其他原因">其他原因</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-danger">确认驳回</button>
+        </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="text-center py-5 text-muted">
+  <div style="font-size:3em;">📭</div>
+  <p class="mt-2">暂无{% if status_filter=='pending' %}待审核{% elif status_filter=='approved' %}已通过{% elif status_filter=='rejected' %}已驳回{% endif %}申请</p>
+</div>
+{% endif %}
+
+{% endblock %}

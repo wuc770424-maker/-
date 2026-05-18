@@ -1,0 +1,167 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}江汉区交通大队案件管理系统{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        /* 侧边栏基础样式 */
+        .sidebar { min-height: 100vh; background: #2c3e50; color: white; font-family: "SimHei", "Microsoft YaHei", "微软雅黑", sans-serif; position: sticky; top: 0; }
+        .sidebar h5 {
+            font-family: "SimHei", "Microsoft YaHei", "微软雅黑", sans-serif;
+            font-weight: 900;
+            font-size: 20px;
+            line-height: 1.6;
+            text-align: center;
+            border: 3px solid #3498db;
+            border-radius: 8px;
+            padding: 8px 6px;
+            margin-bottom: 10px;
+            color: #ecf0f1;
+        }
+        .nav-link { color: #ecf0f1; font-size: 16px; font-family: "SimHei", "Microsoft YaHei", "微软雅黑", sans-serif; margin: 6px 15px; padding: 8px 12px; }
+        .nav-link:hover, .nav-link.active { background: #34495e; color: white; border-radius: 6px; }
+        .card-header { font-weight: bold; }
+        .sidebar .small { font-family: "SimHei", "Microsoft YaHei", "微软雅黑", sans-serif; }
+
+        /* 响应式：1200px~1919px */
+        @media (max-width: 1919px) and (min-width: 1200px) {
+            .sidebar h5 { font-size: 17px; padding: 6px 4px; margin-bottom: 8px; border-width: 2px; }
+            .nav-link { font-size: 14px; margin: 4px 10px; padding: 6px 10px; }
+        }
+        /* 响应式：768px~1199px（平板） */
+        @media (max-width: 1199px) {
+            .sidebar h5 { font-size: 16px; padding: 6px 4px; margin-bottom: 6px; border-width: 2px; }
+            .nav-link { font-size: 13px; margin: 3px 8px; padding: 5px 8px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container-fluid">
+<div class="row align-items-start">
+<div class="col-xl-2 col-lg-2 col-md-3 col-12 sidebar p-3">
+<h5><img src="/static/badge.png" style="height:32px;vertical-align:middle;margin-right:6px;">江汉区交通大队<br>案件管理系统</h5>
+<nav>
+<a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">📋 案件列表</a>
+
+{% if session.get('role') in ('command', 'reviewer', 'admin') %}
+<a href="{{ url_for('incident.incident_list') }}" class="nav-link {% if request.endpoint == 'incident_list' %}active{% endif %}">🚨 接警单
+  {% if incident_pending_count > 0 %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ incident_pending_count }}</span>{% endif %}
+  {% if dispatch_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ dispatch_pending_count }}</span>{% endif %}
+</a>
+{% endif %}
+
+{% if session.get('role') in ('officer', 'dispatcher', 'admin') %}
+<a href="{{ url_for('incident.my_dispatches') }}" class="nav-link {% if request.endpoint == 'my_dispatches' %}active{% endif %}">📬 我的派单
+  {% if my_dispatch_count > 0 and session.get('role') == 'dispatcher' %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ my_dispatch_count }}</span>{% endif %}
+  {% if officer_pending_count > 0 and session.get('role') == 'officer' %}<span class="badge bg-danger rounded-pill ms-1">{{ officer_pending_count }}</span>{% endif %}
+</a>
+{% endif %}
+
+{% if session.get('role') in ('clerk', 'officer', 'reviewer', 'admin', 'dispatcher') %}
+<a href="{{ url_for('case.manage_cases') }}" class="nav-link {% if request.endpoint == 'manage_cases' %}active{% endif %}">📝 录入案件</a>
+{% endif %}
+
+{% if session.get('role') in ('officer', 'clerk', 'video_officer') %}
+<a href="{{ url_for('case.my_cases') }}" class="nav-link {% if request.endpoint == 'my_cases' %}active{% endif %}">📁 我的案件</a>
+{% endif %}
+
+{% if session.get('role') in ('video_officer', 'reviewer', 'admin') %}
+<a href="{{ url_for('video.video_new_incident') }}" class="nav-link {% if request.endpoint == 'video_new_incident' %}active{% endif %}">🎥 视频接警</a>
+<a href="{{ url_for('video.video_incident_list') }}" class="nav-link {% if request.endpoint == 'video_incident_list' %}active{% endif %}">🎬 视频接警单</a>
+{% endif %}
+
+<a href="{{ url_for('case.search_case') }}" class="nav-link {% if request.endpoint == 'search_case' %}active{% endif %}">🔍 案件查询</a>
+{% if session.get('role') not in ('command',) and not session.get('unit', '').startswith('办案') %}
+<a href="{{ url_for('case.case_archive') }}" class="nav-link {% if request.endpoint == 'case_archive' %}active{% endif %}"> 来队备案</a>
+{% endif %}
+{% if session.get('role') not in ('command',) %}
+<a href="{{ url_for('case.closed_case_review') }}" class="nav-link {% if request.endpoint == 'closed_case_review' %}active{% endif %}"> 📋 已结案审核
+  {% if closed_review_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ closed_review_count }}</span>{% endif %}
+</a>
+{% endif %}
+{% if session.get('role') in ('command', 'reviewer', 'admin') %}
+<a href="{{ url_for('stats.command_stats') }}" class="nav-link {% if request.endpoint == 'command_stats' %}active{% endif %}">📊 指挥中心统计</a>
+{% endif %}
+{% if session.get('role') in ('officer', 'reviewer', 'admin', 'statistician') and not session.get('unit', '').startswith('办案') %}
+<a href="{{ url_for('stats.stats') }}" class="nav-link {% if request.endpoint == 'stats.stats' %}active{% endif %}">📊 案件统计</a>
+{% endif %}
+{% if session.get('role') in ('officer', 'admin') %}
+<a href="{{ url_for('stats.group_stats') }}" class="nav-link {% if request.endpoint == 'group_stats' %}active{% endif %}">📈 办案组统计</a>
+{% endif %}
+{% if session.get('role') in ('admin', 'reviewer', 'statistician') %}
+<a href="{{ url_for('system.system_stats') }}" class="nav-link {% if request.endpoint == 'system_stats' %}active{% endif %}">📊 系统统计分析</a>
+{% endif %}
+
+{% if session.get('role') in ('reviewer', 'admin', 'dispatcher', 'command') %}
+<a href="{{ url_for('reconcile.reconcile_index') }}" class="nav-link {% if request.endpoint == 'reconcile.reconcile_index' %}active{% endif %}">⚖️ 警情对账</a>
+{% endif %}
+
+{% if session.get('role') in ('reviewer', 'admin') %}
+<a href="{{ url_for('case.modification_requests') }}" class="nav-link {% if request.endpoint == 'modification_requests' %}active{% endif %}">📋 修改审批
+  {% if pending_request_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ pending_request_count }}</span>{% endif %}
+</a>
+{% endif %}
+{% if session.get('role') in ('dispatcher', 'admin') %}
+<a href="{{ url_for('case.case_reviews') }}" class="nav-link {% if request.endpoint == 'case_reviews' %}active{% endif %}">📝 定责/结案审核
+  {% if case_review_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ case_review_pending_count }}</span>{% endif %}
+</a>
+<a href="{{ url_for('case.file_transfer') }}" class="nav-link {% if request.endpoint == 'file_transfer' %}active{% endif %}">📁 档案借调</a>
+{% endif %}
+{% if session.get('role') == 'admin' %}
+<a href="{{ url_for('user.list_users') }}" class="nav-link {% if request.endpoint == 'list_users' %}active{% endif %}">👥 用户管理</a>
+<a href="{{ url_for('system.system_settings') }}" class="nav-link {% if request.endpoint == 'system_settings' %}active{% endif %}">⚙️ 系统设置</a>
+      <a href="{{ url_for('system.operation_logs') }}" class="nav-link {% if request.endpoint == 'operation_logs' %}active{% endif %}">📋 操作日志</a>
+{% endif %}
+{% if session.get('logged_in') %}
+<div class="mt-3 ps-3 small" style="color:#fff">当前用户：{{ session.get('username') }}
+{% if session.get('role') == 'admin' %}(管理员)
+{% elif session.get('role') == 'reviewer' %}(中队长)
+{% elif session.get('role') == 'officer' %}(办案员)
+{% elif session.get('role') == 'clerk' %}(录入员)
+{% elif session.get('role') == 'command' %}(指挥中心)
+{% elif session.get('role') == 'dispatcher' %}({{ session.get('unit', '未知') }}调度)
+{% elif session.get('role') == 'statistician' %}(统计员)
+{% elif session.get('role') == 'video_officer' %}(视频快处)
+{% endif %}
+</div>
+<div class="ps-3 small" style="color:#b8c7d3">版本号：{{ app_version }}</div>
+<a href="{{ url_for('logout') }}" class="nav-link">🚪 退出登录</a>
+{% endif %}
+</nav>
+</div>
+<div class="col-xl-10 col-lg-10 col-md-9 col-12 content p-3 p-lg-4">
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="alerts">
+{% for category, message in messages %}
+<div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show">
+{{ message }}
+<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
+{% if license_status and license_status.should_warn %}
+<div class="alert alert-warning d-flex justify-content-between align-items-center">
+  <div>
+    <strong>系统授权提醒：</strong>
+    当前授权剩余 {{ license_status.remaining_days }} 天，到期日期：{{ license_status.expires_at }}。
+  </div>
+  {% if session.get('role') == 'admin' %}
+  <a href="{{ url_for('license_page') }}" class="btn btn-sm btn-outline-dark">更新授权</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% block content %}{% endblock %}
+</div>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

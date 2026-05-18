@@ -1,0 +1,460 @@
+{% extends "base.html" %}
+{% block title %}接警单列表 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+{% set show_all_param = '&show_all=1' if show_all else '' %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4>🚨 指挥平台接警单</h4>
+  <div class="d-flex gap-2">
+    {% if session.get('role') in ('command', 'admin') %}
+    <button class="btn btn-danger" type="button" id="btn-toggle-form" onclick="toggleIncidentForm()">＋ 接警录入</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if session.get('role') in ('command', 'admin') %}
+<!-- 内联接警录入表单（默认折叠） -->
+<div id="inline-incident-form" class="card border-danger mb-4" style="display:none">
+  <div class="card-header bg-danger text-white fw-bold d-flex justify-content-between align-items-center">
+    <span>📡 接警录入</span>
+    <button type="button" class="btn-close btn-close-white btn-sm" onclick="toggleIncidentForm()"></button>
+  </div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('incident.new_incident') }}" id="incident-form">
+      <input type="hidden" name="inline" value="1">
+      <div class="row g-3">
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label fw-bold">接警时间 <span class="text-danger">*</span></label>
+          <input type="datetime-local" name="received_at" id="inline-received-at" class="form-control" required>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label fw-bold">事故发生时间</label>
+          <input type="datetime-local" name="accident_time" class="form-control">
+        </div>
+        <div class="col-lg-9 col-md-12 col-12">
+          <label class="form-label fw-bold">警情地点 <span class="text-danger">*</span></label>
+          <input type="hidden" name="location" id="location-full">
+          <input type="hidden" name="suggested_unit" id="suggested-unit">
+          <div class="input-group">
+            <span class="input-group-text bg-light text-secondary fw-semibold" style="min-width:130px">武汉市江汉区</span>
+            <input type="text" id="location-street" class="form-control"
+                   placeholder="输入街道/路段，如：建设大道与解放大道交叉口"
+                   autocomplete="off" required>
+            <button type="button" id="btn-check-dup" class="btn btn-outline-danger">
+              <i class="bi bi-search"></i> 查重
+            </button>
+          </div>
+          <div id="unit-hint" class="mt-2" style="min-height:28px">
+            <span class="text-muted small">请输入街道名称，系统将自动匹配所属辖区管理中队供参考</span>
+          </div>
+          <div id="dup-result" class="mt-2" style="display:none"></div>
+        </div>
+        <div class="col-lg-4 col-md-12 col-12">
+          <label class="form-label fw-bold">警情类型</label>
+          <select name="incident_type" class="form-select">
+            <option value="collision"
+<option value="rear_end" {% if incident and incident.incident_type=='rear_end' %}selected{% endif %}>追尾事故</option>
+<option value="scrape" {% if incident and incident.incident_type=='scrape' %}selected{% endif %}>刮擦事故</option>
+<option value="multi_vehicle" {% if incident and incident.incident_type=='multi_vehicle' %}selected{% endif %}>多车碰撞事故</option>
+ selected>碰撞事故</option>
+            <option value="property_damage">财产损失</option>
+            <option value="injury">伤人事故</option>
+            <option value="fatality">死亡事故</option>
+            <option value="hit_and_run">逃逸事故</option>
+            <option value="drunk_driving">饮酒驾车</option>
+            <option value="pedestrian">行人事故</option>
+            <option value="ebike">电动车事故</option>
+            <option value="other">其他</option>
+          </select>
+        </div>
+        <div class="col-lg-4 col-md-12 col-12">
+          <label class="form-label fw-bold">报警人信息</label>
+          <input type="text" name="caller_info" id="caller-info" class="form-control"
+                 placeholder="姓名/电话，如：张三 138xxxx0001">
+        </div>
+        <div class="col-lg-4 col-md-12 col-12">
+          <label class="form-label fw-bold">当事车辆号牌 <span class="text-muted small fw-normal">（可选）</span></label>
+          <input type="text" id="plate-no" class="form-control"
+                 placeholder="如：鄂A12345，支持多位，如：鄂A12345、鄂B67890">
+        </div>
+        <div class="col-12">
+          <label class="form-label fw-bold">警情描述</label>
+          <textarea name="description" class="form-control" rows="3"
+                    placeholder="详细描述警情经过..."></textarea>
+        </div>
+        <div class="col-12 d-flex gap-2">
+          <button type="submit" class="btn btn-danger">💾 提交录入</button>
+          <button type="button" class="btn btn-outline-secondary" onclick="toggleIncidentForm()">取消</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% if warn_48h > 0 or warn_24h > 0 %}
+<div class="alert alert-warning d-flex gap-3 align-items-center">
+  ⚠️ 预警：
+  {% if warn_48h > 0 %}<span class="badge bg-warning text-dark fs-6">{{ warn_48h }} 条接警单超48h未派发</span>{% endif %}
+  {% if warn_24h > 0 %}<span class="badge bg-danger fs-6">{{ warn_24h }} 条派单超24h未接单</span>{% endif %}
+</div>
+{% endif %}
+
+<!-- 时间范围提示 -->
+<div class="mb-2">
+  {% if not show_all %}
+  <div class="alert alert-info d-flex justify-content-between align-items-center py-2 mb-2" role="alert">
+    <span>📅 当前显示最近 <strong>10天</strong> 的接警记录，共 <strong>{{ total }}</strong> 条。
+      <a href="?source={{ source_filter }}&status={{ status_filter }}&show_all=1" class="alert-link">显示全部记录</a>
+    </span>
+  </div>
+  {% else %}
+  <div class="alert alert-secondary d-flex justify-content-between align-items-center py-2 mb-2" role="alert">
+    <span>📋 当前显示 <strong>全部</strong> 接警记录，共 <strong>{{ total }}</strong> 条。
+      <a href="?source={{ source_filter }}&status={{ status_filter }}" class="alert-link">仅显示最近10天</a>
+    </span>
+  </div>
+  {% endif %}
+</div>
+
+<!-- 状态筛选 -->
+{% set filter_base = '?source=' + source_filter + show_all_param %}
+<div class="mb-3">
+  <a href="{{ filter_base }}&status=pending" class="btn btn-sm {% if status_filter=='pending' or (not status_filter and not case_status_filter) %}btn-warning text-dark{% else %}btn-outline-warning{% endif %}">待派发{% if incident_pending_count > 0 %} <span class="badge bg-warning text-dark ms-1">{{ incident_pending_count }}</span>{% endif %}</a>
+  <a href="{{ filter_base }}&status=unit_assigned" class="btn btn-sm {% if status_filter=='unit_assigned' %}btn-primary{% else %}btn-outline-primary{% endif %}">已派单位</a>
+  <a href="{{ filter_base }}&status=dispatched" class="btn btn-sm {% if status_filter=='dispatched' %}btn-info{% else %}btn-outline-info{% endif %}">已派民警</a>
+  <a href="{{ filter_base }}&status=accepted" class="btn btn-sm {% if status_filter=='accepted' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">已接单</a>
+  <a href="{{ filter_base }}&case_status=assigned" class="btn btn-sm {% if case_status_filter=='assigned' %}btn-info{% else %}btn-outline-info{% endif %}">已定责</a>
+  <a href="{{ filter_base }}&case_status=closed" class="btn btn-sm {% if case_status_filter=='closed' %}btn-success{% else %}btn-outline-success{% endif %}">已结案</a>
+  <a href="{{ filter_base }}&status=returned" class="btn btn-sm {% if status_filter=='returned' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+    已转派{% if returned_count > 0 %}<span class="badge bg-danger ms-1">{{ returned_count }}</span>{% endif %}
+  </a>
+  <a href="{{ filter_base }}&status=merged" class="btn btn-sm {% if status_filter=='merged' %}btn-dark{% else %}btn-outline-secondary{% endif %}">已合并</a>
+</div>
+
+{% set base = filter_base + ('&status=' + status_filter if status_filter else '') + ('&case_status=' + case_status_filter if case_status_filter else '') %}
+<div class="table-responsive">
+<table class="table table-striped table-hover">
+  <thead class="table-dark">
+    <tr>
+      <th>单号/案号</th>
+      <th>
+        <a href="{{ base }}&sort_by=time&sort_order={% if sort_by == 'time' and sort_order == 'desc' %}asc{% else %}desc{% endif %}" style="color:inherit;text-decoration:none">
+          接警时间 {% if sort_by == 'time' %}{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
+        </a>
+      </th>
+      <th>
+        <a href="{{ base }}&sort_by=location&sort_order={% if sort_by == 'location' and sort_order == 'desc' %}asc{% else %}desc{% endif %}" style="color:inherit;text-decoration:none">
+          地点 {% if sort_by == 'location' %}{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
+        </a>
+      </th>
+      <th>
+        <a href="{{ base }}&sort_by=type&sort_order={% if sort_by == 'type' and sort_order == 'desc' %}asc{% else %}desc{% endif %}" style="color:inherit;text-decoration:none">
+          类型 {% if sort_by == 'type' %}{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
+        </a>
+      </th>
+      <th>
+        <a href="{{ base }}&sort_by=unit&sort_order={% if sort_by == 'unit' and sort_order == 'desc' %}asc{% else %}desc{% endif %}" style="color:inherit;text-decoration:none">
+          处理单位 {% if sort_by == 'unit' %}{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
+        </a>
+      </th>
+      <th>
+        <a href="{{ base }}&sort_by=status&sort_order={% if sort_by == 'status' and sort_order == 'desc' %}asc{% else %}desc{% endif %}" style="color:inherit;text-decoration:none">
+          状态 {% if sort_by == 'status' %}{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
+        </a>
+      </th>
+      <th>
+        <a href="{{ base }}&sort_by=officer&sort_order={% if sort_by == 'officer' and sort_order == 'desc' %}asc{% else %}desc{% endif %}" style="color:inherit;text-decoration:none">
+          办案民警 {% if sort_by == 'officer' %}{% if sort_order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
+        </a>
+      </th>
+      <th>录入人</th>
+      <th>处理结果</th>
+      <th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for inc in incidents %}
+  <tr class="{% if inc.status == 'unit_assigned' %}table-warning{% elif inc.status == 'case_created' %}table-success{% elif inc.status == 'returned' %}table-danger{% elif inc.status == 'forwarded' %}table-info{% endif %}">
+    <td>
+      {% if inc.merged_into %}
+      <span class="text-muted">{{ inc.incident_number }}</span>
+      <span class="badge bg-secondary">已合并</span>
+      {% elif inc.case_status in ('assigned', 'closed') and inc.case_number %}
+      <a href="{{ url_for('case.edit_case', case_id=inc.case_id) }}" class="fw-bold text-success">{{ inc.case_number }}</a>
+      {% else %}
+      <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}">{{ inc.incident_number }}</a>
+      {% endif %}
+    </td>
+    <td>{{ inc.received_at.replace('T', ' ') }}</td>
+    <td>{{ inc.location }}</td>
+    <td>
+      
+      {{ type_map[inc.incident_type] if inc.incident_type in type_map else inc.incident_type }}
+    </td>
+    <td>{% if inc.status == 'pending' %}—{% elif inc.status == 'returned' %}{{ inc.dispatched_unit or inc.assigned_unit or '—' }}{% else %}{{ inc.assigned_unit or '—' }}{% endif %}</td>
+    <td>
+      {% if inc.merged_into %}
+        <span class="badge bg-secondary">已合并至主单</span>
+      {% elif inc.case_status == 'closed' %}
+        <span class="badge bg-success">已结案</span>
+      {% elif inc.case_status == 'assigned' %}
+        <span class="badge bg-info">已定责</span>
+      {% elif inc.status == 'pending' %}
+        <span class="badge bg-warning text-dark">未派发</span>
+      {% elif inc.status == 'unit_assigned' %}
+        <span class="badge bg-primary">已派单位</span>
+      {% elif inc.status == 'dispatched' and inc.assigned_unit == '事故队' %}
+        <span class="badge bg-primary">已派事故队</span>
+      {% elif inc.status == 'dispatched' %}
+        <span class="badge bg-info">已派民警</span>
+      {% elif inc.status == 'accepted' %}
+        <span class="badge bg-secondary">已接单</span>
+      {% elif inc.status == 'case_created' %}
+        <span class="badge bg-success">已建案</span>
+      {% elif inc.status == 'returned' %}
+        <span class="badge bg-danger">🔁 已转派</span>
+        {% if inc.returned_by_unit and inc.returned_by_name %}
+        <br><small class="text-muted">{{ inc.returned_by_unit }} {{ inc.returned_by_name }} → 事故队</small>
+        {% endif %}
+      {% elif inc.status == 'forwarded' %}
+        <span class="badge" style="background:#6f42c1;color:white">🔁 已转派</span>
+        {% if inc.returned_by_unit and inc.returned_by_name %}
+        <br><small class="text-muted">{{ inc.returned_by_unit }} {{ inc.returned_by_name }} → {{ inc.forward_to or '事故队' }}</small>
+        {% endif %}
+      {% else %}
+        <span class="badge bg-light text-dark">{{ inc.status }}</span>
+      {% endif %}
+      {# 转派标记（reassign记录） #}
+      {% if inc.reassign_detail %}
+        <br><span class="badge bg-warning text-dark" style="font-size:0.75em">🔁 转派</span>
+        {% if inc.get('reassign_operator_unit') or inc.get('reassign_operator_name') %}
+        <br><small class="text-muted">{{ inc.get('reassign_operator_unit', '') }} {{ inc.get('reassign_operator_name', '') }} 转派</small>
+        {% endif %}
+        <br><small class="text-muted">{{ inc.reassign_detail }}</small>
+      {% endif %}
+    </td>
+    <td>{{ inc.officer_name or '—' }}</td>
+    <td>{{ inc.creator_name }}</td>
+    <td>{% if inc.case_remark %}{{ inc.case_remark }}{% else %}—{% endif %}</td>
+    <td>
+      {% if inc.merged_into %}
+        <a href="{{ url_for('incident.incident_detail', iid=inc.merged_into) }}" class="btn btn-sm btn-outline-secondary">查看主单</a>
+      {% elif inc.case_status == 'assigned' %}
+        <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-outline-info">查看</a>
+        <span class="badge bg-info">已定责</span>
+      {% elif inc.case_status == 'closed' %}
+        <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-outline-success">查看</a>
+        <span class="badge bg-success">已结案</span>
+      {% elif session.get('role') in ('command', 'admin') %}
+        {% set _units = ['一中队', '二中队', '三中队', '四中队', '机动队'] %}
+        {% if inc.status == 'pending' %}
+        <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-warning">派发</a>
+        {% elif inc.status not in ('pending', 'returned', 'forwarded') %}
+        <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-outline-warning">转派</a>
+        {% elif inc.status == 'returned' %}
+        <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-warning">重新派发</a>
+        {% endif %}
+        <button class="btn btn-sm btn-outline-dark ms-1" data-bs-toggle="modal" data-bs-target="#mergeModal"
+          data-source-id="{{ inc.id }}" data-source-number="{{ inc.incident_number }}"
+          onclick="setMergeSource(this)">🔗 合并</button>
+        {% if inc.assigned_unit in _units %}
+        <button class="btn btn-sm btn-outline-success ms-1"
+          data-bs-toggle="modal" data-bs-target="#caseStatusModal"
+          onclick="openCaseStatusModal({{ inc.id }}, '{{ inc.incident_number }}')">📋 结案标注</button>
+                {% endif %}
+
+      {% else %}
+        <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-outline-primary">详情</a>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="10" class="text-center text-muted">暂无数据</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<!-- 结案标注弹窗 -->
+{% if session.get('role') in ('command', 'admin') %}
+<div class="modal fade" id="caseStatusModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title">📋 结案标注</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">接警单：<strong id="caseStatusIncNumber"></strong></p>
+        <input type="hidden" id="caseStatusIncId">
+        <div class="mb-3">
+          <label class="form-label">标注状态</label>
+          <select class="form-select" id="caseStatusSelect">
+            <option value="">-- 请选择 --</option>
+            <option value="assigned">✅ 已定责</option>
+            <option value="closed">📁 已结案</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">处置备注 <span class="text-danger">*</span></label>
+          <textarea class="form-control" id="caseStatusRemark" rows="3" placeholder="必填，如：私了、保险理赔、双方协商、定责单号XXX等"></textarea>
+        </div>
+        <div class="mb-1">
+          <label class="form-label text-muted small">快捷选择：</label>
+          <div class="d-flex flex-wrap gap-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuickRemark('私了')">私了</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuickRemark('保险理赔')">保险理赔</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuickRemark('双方协商')">双方协商</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuickRemark('简易程序处理')">简易程序处理</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuickRemark('一般程序处理')">一般程序处理</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuickRemark('当事人自行协商')">当事人自行协商</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-success" onclick="submitCaseStatus()">确认标注</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- 合并弹窗 -->
+{% if session.get('role') in ('command', 'admin') %}
+<div class="modal fade" id="mergeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white">
+        <h5 class="modal-title">🔗 合并接警单</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info py-2 small mb-3">
+          <i class="bi bi-info-circle me-1"></i>
+          将 <strong id="mergeSourceLabel"></strong> 合并到另一条接警单（主单）。合并后本条标记为"已合并"，可在主单详情中查看。
+        </div>
+        <label class="form-label fw-bold">选择目标主单 <span class="text-danger">*</span></label>
+        <select id="mergeTargetSelect" class="form-select" required>
+          <option value="">-- 请选择要合并到的接警单 --</option>
+          {% for inc in incidents %}
+          {% if not inc.merged_into %}
+          <option value="{{ inc.id }}">{{ inc.incident_number }} | {{ inc.received_at }} | {{ inc.location[:20] }}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+        <input type="hidden" id="mergeSourceId">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-danger" onclick="doMergeFromList()">确认合并</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function setMergeSource(btn) {
+  var id = btn.getAttribute('data-source-id');
+  var number = btn.getAttribute('data-source-number');
+  document.getElementById('mergeSourceId').value = id;
+  document.getElementById('mergeSourceLabel').textContent = number;
+  var sel = document.getElementById('mergeTargetSelect');
+  // 移除与源相同的选项
+  for (var i = sel.options.length - 1; i >= 0; i--) {
+    if (sel.options[i].value == id) sel.remove(i);
+  }
+}
+function doMergeFromList() {
+  var sourceId = document.getElementById('mergeSourceId').value;
+  var targetId = document.getElementById('mergeTargetSelect').value;
+  if (!targetId) { alert('请选择目标主单'); return; }
+  if (!confirm('确认将此接警单合并到所选主单？')) return;
+  fetch('/api/merge_incidents', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: 'merge_target=' + encodeURIComponent(targetId) + '&source_id=' + encodeURIComponent(sourceId)
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(res) {
+    if (res.code === 200) {
+      alert('合并成功！');
+      location.reload();
+    } else {
+      alert('合并失败：' + (res.message || '未知错误'));
+    }
+  })
+  .catch(function() { alert('请求失败，请检查网络'); });
+}
+function openCaseStatusModal(incId, incNumber) {
+  document.getElementById('caseStatusIncId').value = incId;
+  document.getElementById('caseStatusIncNumber').textContent = incNumber;
+  document.getElementById('caseStatusSelect').value = '';
+  document.getElementById('caseStatusRemark').value = '';
+  new bootstrap.Modal(document.getElementById('caseStatusModal')).show();
+}
+function submitCaseStatus() {
+  var incId = document.getElementById('caseStatusIncId').value;
+  var status = document.getElementById('caseStatusSelect').value;
+  var remark = document.getElementById('caseStatusRemark').value.trim();
+  if (!status) { alert('请选择状态'); return; }
+  if (!remark) { alert('请填写处置备注，如：私了、保险理赔等'); document.getElementById('caseStatusRemark').focus(); return; }
+  var label = status === 'assigned' ? '已定责' : '已结案';
+  if (!confirm('确认标注为「' + label + '」？')) return;
+  fetch('/incident/' + incId + '/mark_case_status', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({case_status: status, case_remark: remark})
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(res) {
+    if (res.success) {
+      alert(label + '标注成功！');
+      location.reload();
+    } else {
+      alert('标注失败：' + (res.message || '未知错误'));
+    }
+  })
+  .catch(function() { alert('请求失败，请检查网络'); });
+}
+function setQuickRemark(text) {
+  document.getElementById('caseStatusRemark').value = text;
+}
+</script>
+{% endif %}
+
+<!-- 分页导航 -->
+{% if total_pages > 1 %}
+{% set base = filter_base + ('&status=' + status_filter if status_filter else '') + ('&case_status=' + case_status_filter if case_status_filter else '') %}
+<nav aria-label="接警单分页">
+  <ul class="pagination justify-content-center mt-3">
+    <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+      <a class="page-link" href="{{ base }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&page={{ page-1 }}">上一页</a>
+    </li>
+    {% for p in range(1, total_pages+1) %}
+      {% if p == page %}
+      <li class="page-item active"><span class="page-link">{{ p }}</span></li>
+      {% elif p <= 3 or p >= total_pages-2 or (p >= page-1 and p <= page+1) %}
+      <li class="page-item">
+        <a class="page-link" href="{{ base }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&page={{ p }}">{{ p }}</a>
+      </li>
+      {% elif p == 4 or p == total_pages-3 %}
+      <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+      <a class="page-link" href="{{ base }}&sort_by={{ sort_by }}&sort_order={{ sort_order }}&page={{ page+1 }}">下一页</a>
+    </li>
+  </ul>
+ <div class="text-center text-muted small">共 {{ total }} 条，第 {{ page }}/{{ total_pages }} 页，每页 {{ per_page }} 条</div>
+</nav>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if session.get('role') in ('command', 'admin') %}
+<script src="{{ url_for('static', filename='js/road_unit_map.js') }}"></script>
+<script src="{{ url_for('static', filename='js/incidents_inline.js') }}"></script>
+{% endif %}
+
+{% endblock %}

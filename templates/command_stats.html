@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}指挥中心统计 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<style>
+  canvas { max-height: 350px; width: 100% !important; }
+  .chart-container { margin-bottom: 2rem; }
+  #typeStatsList { font-size: 1.1rem; }
+  #typeStatsList li { padding: 4px 0; }
+</style>
+<h4 class="mb-3">📊 指挥中心统计</h4>
+
+<!-- 时间维度选择器 -->
+<div class="mb-4">
+  <a href="?dim=year" class="btn btn-sm {% if dim=='year' %}btn-primary{% else %}btn-outline-primary{% endif %} me-2">按年分析</a>
+  <a href="?dim=month" class="btn btn-sm {% if dim=='month' %}btn-primary{% else %}btn-outline-primary{% endif %} me-2">按月分析</a>
+  <a href="?dim=day" class="btn btn-sm {% if dim=='day' %}btn-primary{% else %}btn-outline-primary{% endif %}">按日分析</a>
+</div>
+
+<!-- 核心指标卡片 -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">接警总量</div>
+        <div class="fs-3 fw-bold text-primary">{{ stats.total }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">今日接警</div>
+        <div class="fs-3 fw-bold text-success">{{ stats.today_cnt }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">本月接警</div>
+        <div class="fs-3 fw-bold text-info">{{ stats.month_cnt }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 第一行：接警趋势 + 事故类型分布 -->
+<div class="row g-3 mb-4">
+  <div class="col-md-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-bold">📈 接警总量趋势</div>
+      <div class="card-body" style="max-height:350px"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-md-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-bold">🔧 事故类型分布</div>
+      <div class="card-body" style="max-height:350px">
+        <div class="row">
+          <div class="col-5"><canvas id="typeChart"></canvas></div>
+          <div class="col-7 d-flex align-items-center">
+            <ul id="typeStatsList" class="list-unstyled mb-0 small" style="font-size:0.85rem"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 第二行：各单位接警量排名 + 退回/转发统计 -->
+<div class="row g-3 mb-4">
+  <div class="col-md-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-bold">🏢 各单位接警量排名</div>
+      <div class="card-body" style="max-height:350px"><canvas id="unitChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-md-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-bold">🔄 退回 / 转发统计</div>
+      <div class="card-body">
+        <!-- 总量对比 -->
+        <div class="d-flex justify-content-around mb-3">
+          <div class="text-center">
+            <div class="text-muted small">退回</div>
+            <div class="fs-2 fw-bold text-warning">{{ stats.return_cnt }}</div>
+            <div class="text-muted small">{{ (stats.return_cnt / stats.total_for_pct * 100)|round(1) }}%</div>
+          </div>
+          <div class="text-center">
+            <div class="text-muted small">转发</div>
+            <div class="fs-2 fw-bold text-info">{{ stats.forwarded_cnt }}</div>
+            <div class="text-muted small">{{ (stats.forwarded_cnt / stats.total_for_pct * 100)|round(1) }}%</div>
+          </div>
+        </div>
+        <!-- 环形图 -->
+        <canvas id="returnForwardChart" style="max-height:200px"></canvas>
+        <!-- 退回原因 -->
+        {% if stats.return_reasons %}
+        <div class="mt-3">
+          <div class="small fw-bold text-muted mb-1">退回原因分布</div>
+          <ul class="list-unstyled small mb-0">
+            {% for r in stats.return_reasons %}
+            <li class="d-flex justify-content-between mb-1">
+              <span>{{ r.reason }}</span>
+              <span class="text-muted">{{ r.cnt }}次</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function loadChartJS(urls, idx) {
+  if (idx >= urls.length) {
+    document.getElementById('trendChart').parentElement.innerHTML = '<div class="text-danger p-3">图表库加载失败，请检查网络连接</div>';
+    return;
+  }
+  var s = document.createElement('script');
+  s.src = urls[idx];
+  s.onload = function() { initCharts(); };
+  s.onerror = function() { loadChartJS(urls, idx + 1); };
+  document.head.appendChild(s);
+})([
+  'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'
+], 0);
+
+function initCharts() {
+  const typeLabels = {
+    'property_damage':'财产损失','injury':'伤人','fatality':'死亡',
+    'collision':'碰撞','multi_vehicle':'多车碰撞','single_vehicle':'单车',
+    'pedestrian':'行人事故','hit_and_run':'逃逸','drunk_driving':'饮酒',
+    'electric_vehicle':'电动车','ebike':'电动车',
+    'rear_end':'追尾','scrape':'刮擦'
+  };
+  const COLORS = ['#1976d2','#e65100','#c2185b','#388e3c','#fbc02d','#7b1fa2','#0288d1','#c62828','#888'];
+
+  // 接警趋势折线图
+  try {
+    const trd = {{ stats.trend | tojson }};
+    if (trd && trd.length) {
+      new Chart(document.getElementById('trendChart'), {
+        type: 'line',
+        data: {
+          labels: trd.map(d => d.label),
+          datasets: [{
+            label: '接警量',
+            data: trd.map(d => d.cnt),
+            borderColor: '#1976d2',
+            backgroundColor: 'rgba(25,118,210,0.1)',
+            fill: true,
+            tension: 0.3,
+            pointBackgroundColor: '#1976d2',
+            pointRadius: 4,
+            pointHoverRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+    } else {
+      document.getElementById('trendChart').parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
+    }
+  } catch(e) { console.error('trendChart error:', e); }
+
+  // 事故类型饼图 + 百分比列表
+  try {
+    const td = {{ stats.type_stats | tojson }};
+    if (td && td.length) {
+      const total = td.reduce((s, d) => s + d.cnt, 0);
+      new Chart(document.getElementById('typeChart'), {
+        type: 'pie',
+        data: {
+          labels: td.map(d => typeLabels[d.type] || d.type),
+          datasets: [{ data: td.map(d => d.cnt), backgroundColor: COLORS }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+      const listEl = document.getElementById('typeStatsList');
+      td.forEach((d, i) => {
+        const pct = total > 0 ? (d.cnt / total * 100).toFixed(1) : 0;
+        const color = COLORS[i % COLORS.length];
+        const li = document.createElement('li');
+        li.className = 'd-flex justify-content-between mb-1';
+        li.innerHTML = '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + color + ';margin-right:6px"></span>' + (typeLabels[d.type] || d.type) + '</span><span class="text-muted">' + pct + '%</span>';
+        listEl.appendChild(li);
+      });
+    } else {
+      document.getElementById('typeChart').parentElement.parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
+    }
+  } catch(e) { console.error('typeChart error:', e); }
+
+  // 各单位接警量排名（水平柱状图）
+  try {
+    const ud = {{ stats.unit_stats | tojson }};
+    if (ud && ud.length) {
+      const barColors = [
+        '#1976d2','#1e88e5','#42a5f5','#64b5f6',
+        '#e65100','#ef6c00','#f57c00','#fb8c00',
+        '#388e3c','#43a047','#66bb6a','#7b1fa2','#c2185b'
+      ];
+      new Chart(document.getElementById('unitChart'), {
+        type: 'bar',
+        data: {
+          labels: ud.map(d => d.unit),
+          datasets: [{
+            label: '接警量',
+            data: ud.map(d => d.cnt),
+            backgroundColor: barColors.slice(0, ud.length)
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+    } else {
+      document.getElementById('unitChart').parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
+    }
+  } catch(e) { console.error('unitChart error:', e); }
+
+  // 退回/转发环形图
+  try {
+    const rc = {{ stats.return_cnt }};
+    const fc = {{ stats.forwarded_cnt }};
+    const oc = {{ stats.total_for_pct }} - rc - fc;
+    if (rc > 0 || fc > 0) {
+      new Chart(document.getElementById('returnForwardChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['退回', '转发', '其他'],
+          datasets: [{
+            data: [rc, fc, oc > 0 ? oc : 0],
+            backgroundColor: ['#fbc02d', '#0288d1', '#e0e0e0']
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, padding: 10, font: { size: 11 } }
+            }
+          }
+        }
+      });
+    } else {
+      document.getElementById('returnForwardChart').parentElement.innerHTML = '<div class="text-muted p-3">暂无退回/转发数据</div>';
+    }
+  } catch(e) { console.error('returnForwardChart error:', e); }
+}
+</script>
+{% endblock %}

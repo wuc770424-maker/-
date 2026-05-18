@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}视频快处接警单 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4>🎬 视频快处接警单</h4>
+  {% if session.get('role') in ('video_officer', 'admin') %}
+  <a href="{{ url_for('video.video_new_incident') }}" class="btn btn-info text-white">＋ 视频接警</a>
+  {% endif %}
+</div>
+
+<!-- 状态筛选 -->
+<div class="mb-3">
+  <a href="{{ url_for('video.video_incident_list') }}" class="btn btn-sm {% if not status_filter %}btn-primary{% else %}btn-outline-primary{% endif %}">全部</a>
+  <a href="?status=accepted" class="btn btn-sm {% if status_filter=='accepted' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">待建案</a>
+  <a href="?status=case_created" class="btn btn-sm {% if status_filter=='case_created' %}btn-success{% else %}btn-outline-success{% endif %}">已建案</a>
+  <a href="?status=closed" class="btn btn-sm {% if status_filter=='closed' %}btn-success{% else %}btn-outline-success{% endif %}">已结案</a>
+</div>
+
+<div class="table-responsive">
+<table class="table table-striped table-hover">
+  <thead class="table-dark">
+    <tr>
+      <th>接警单号</th>
+      <th>接警时间</th>
+      <th>地点</th>
+      <th>类型</th>
+      <th>状态</th>
+      <th>处理结果</th>
+      <th>录入人</th>
+      <th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for inc in incidents %}
+  <tr class="{% if inc.status == 'accepted' %}table-warning{% elif inc.status == 'case_created' %}table-success{% endif %}">
+    <td><a href="{{ url_for('incident.incident_detail', iid=inc.id) }}">{{ inc.incident_number }}</a></td>
+    <td>{{ inc.received_at.replace('T', ' ') }}</td>
+    <td>{{ inc.location }}</td>
+    <td>
+      
+      {{ type_map[inc.incident_type] if inc.incident_type in type_map else inc.incident_type }}
+    </td>
+    <td>
+      {% if inc.status == 'accepted' %}
+        <span class="badge bg-warning text-dark">待建案</span>
+      {% elif inc.status == 'case_created' %}
+        <span class="badge bg-success">已建案</span>
+      {% elif inc.status == 'closed' %}
+        <span class="badge bg-success">已结案</span>
+      {% else %}
+        <span class="badge bg-light text-dark">{{ inc.status }}</span>
+      {% endif %}
+    </td>
+    <td class="text-muted small" style="max-width:180px;">{{ inc.case_remark or '—' }}</td>
+    <td>{{ inc.creator_name }}</td>
+    <td>
+      <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-outline-primary">查看</a>
+      {% if inc.status in ('accepted', 'dispatched') and session.get('role') in ('video_officer', 'admin') %}
+      <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#closeModal{{ inc.id }}">✅ 结案</button>
+      <a href="{{ url_for('incident.create_case_from_incident', iid=inc.id) }}" class="btn btn-sm btn-info text-white ms-1">建案</a>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="text-center text-muted">暂无数据</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<!-- 结案弹窗 -->
+{% for inc in incidents %}
+{% if inc.status in ('accepted', 'dispatched') %}
+<div class="modal fade" id="closeModal{{ inc.id }}" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title">✅ 视频快处结案</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('video.video_close_incident', iid=inc.id) }}">
+        <div class="modal-body">
+          <p>接警单：<strong>{{ inc.incident_number }}</strong></p>
+          <p>地点：{{ inc.location }}</p>
+          <div class="mb-3">
+            <label class="form-label fw-bold">处理结果 <span class="text-danger">*</span></label>
+            <select name="case_remark" class="form-select" required>
+              <option value="">-- 请选择 --</option>
+              <option value="当事人自行协商处理，已撤除现场">当事人自行协商处理，已撤除现场</option>
+              <option value="民警到场调解，双方达成一致">民警到场调解，双方达成一致</option>
+              <option value="适用简易程序处理，当场出具认定书">适用简易程序处理，当场出具认定书</option>
+              <option value="已引导至事故快处中心处理">已引导至事故快处中心处理</option>
+              <option value="现场调解成功，双方无异议">现场调解成功，双方无异议</option>
+              <option value="经视频回放确认责任，双方认可">经视频回放确认责任，双方认可</option>
+              <option value="当事人放弃索赔，自行离开">当事人放弃索赔，自行离开</option>
+              <option value="已开具事故认定书，移交理赔">已开具事故认定书，移交理赔</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-success">确认结案</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}

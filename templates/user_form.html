@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{% if action == 'add' %}新增用户{% else %}编辑用户{% endif %} - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<div class="container mt-4" style="max-width:500px;">
+    <h4>{% if action == 'add' %}➕ 新增用户{% else %}✏️ 编辑用户{% endif %}</h4>
+    <form method="POST" action="">
+        <div class="mb-3">
+            <label class="form-label">用户名</label>
+            <input type="text" name="username" class="form-control"
+                   value="{{ user.username if user else '' }}"
+                   required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">密码{% if action == 'edit' %}（留空表示不修改）{% endif %}</label>
+            <input type="password" name="password" class="form-control" {% if action == 'add' %}required{% endif %}>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">角色</label>
+            <select name="role" class="form-select" id="role-select">
+                <option value="clerk" {% if user and user.role == 'clerk' %}selected{% endif %}>🔵 录入员（直接录入案件）</option>
+                <option value="officer" {% if user and user.role == 'officer' %}selected{% endif %}>🟢 办案员（处理案件/接单）</option>
+                <option value="reviewer" {% if user and user.role == 'reviewer' %}selected{% endif %}>🟡 中队长（审批/督查）</option>
+                <option value="statistician" {% if user and user.role == 'statistician' %}selected{% endif %}>🟣 统计员（查看案件统计）</option>
+                <option value="admin" {% if user and user.role == 'admin' %}selected{% endif %}>🔴 管理员（全部权限）</option>
+                <option value="command" {% if user and user.role == 'command' %}selected{% endif %}>📡 指挥中心（接警录入）</option>
+                <option value="dispatcher" {% if user and user.role == 'dispatcher' %}selected{% endif %}>📋 调度（派发警情）</option>
+                <option value="video_officer" {% if user and user.role == 'video_officer' %}selected{% endif %}>🎥 视频快处（独立接警建案）</option>
+            </select>
+        </div>
+        <div class="mb-3" id="unit-field" style="display:none;">
+            <label class="form-label">所属单位</label>
+            <select name="unit" class="form-select">
+                <option value="" {% if not user or not user.unit %}selected{% endif %}>-- 选择单位 --</option>
+                <option value="一中队" {% if user and user.unit == '一中队' %}selected{% endif %}>一中队</option>
+                <option value="二中队" {% if user and user.unit == '二中队' %}selected{% endif %}>二中队</option>
+                <option value="三中队" {% if user and user.unit == '三中队' %}selected{% endif %}>三中队</option>
+                <option value="四中队" {% if user and user.unit == '四中队' %}selected{% endif %}>四中队</option>
+                <option value="机动队" {% if user and user.unit == '机动队' %}selected{% endif %}>机动队</option>
+                <option value="事故队" {% if user and user.unit == '事故队' %}selected{% endif %}>事故队</option>
+            </select>
+        </div>
+        <script>
+        (function() {
+            var roleSelect = document.getElementById('role-select');
+            var unitField = document.getElementById('unit-field');
+            function toggleUnit() {
+                var show = (roleSelect.value === 'dispatcher' || roleSelect.value === 'officer');
+                unitField.style.display = show ? 'block' : 'none';
+            }
+            roleSelect.addEventListener('change', toggleUnit);
+            toggleUnit();
+        })();
+        </script>
+        <button type="submit" class="btn btn-primary">保存</button>
+        <a href="{{ url_for('user.list_users') }}" class="btn btn-secondary">取消</a>
+    </form>
+</div>
+{% endblock %}
