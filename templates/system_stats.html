@@ -101,7 +101,7 @@
 <div class="card mb-3">
   <div class="card-header">事故多发地点 TOP10</div>
   <div class="card-body">
-    <div style="height:280px;max-height:35vh;">
+    <div style="height:200px;max-height:25vh;">
       <canvas id="locationChart"></canvas>
     </div>
   </div>
@@ -320,7 +320,8 @@ new Chart(document.getElementById('locationChart').getContext('2d'), {
   },
   options: {
     responsive: true, maintainAspectRatio: false, indexAxis: 'y',
-    scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } },
+    scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } },
+              y: { ticks: { font: { size: 12 } } } },
     plugins: { legend: { display: false } }
   }
 });

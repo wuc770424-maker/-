@@ -33,6 +33,7 @@ def search_case():
         'date_from': request.args.get('q_date_from', '').strip(),
         'date_to': request.args.get('q_date_to', '').strip(),
         'impounded': request.args.get('q_impounded', '').strip(),
+        'vehicle_type': request.args.get('q_vehicle_type', '').strip(),
     }
 
     sql = '''
@@ -78,6 +79,9 @@ def search_case():
     if filters['impounded']:
         sql += ' AND c.vehicle_impounded=?'
         params.append(filters['impounded'])
+    if filters['vehicle_type']:
+        sql += ' AND c.id IN (SELECT case_id FROM parties WHERE vehicle_type = ?)'
+        params.append(filters['vehicle_type'])
 
     db = get_db()
     total = db.execute(f'SELECT COUNT(*) FROM ({sql})', params).fetchone()[0]
@@ -122,6 +126,153 @@ def search_case():
 
     return render_template('search.html', cases=cases, filters=filters,
                            page=page, total_pages=total_pages, total=total, per_page=per_page)
+
+@bp.route('/search/export')
+def search_export():
+    """导出查询结果到Excel"""
+    if not session.get('logged_in'):
+        return redirect(url_for('index'))
+
+    filters = {
+        'case_number': request.args.get('q_case_number', '').strip(),
+        'location': request.args.get('q_location', '').strip(),
+        'status': request.args.get('q_status', '').strip(),
+        'type': request.args.get('q_type', '').strip(),
+        'officer': request.args.get('q_officer', '').strip(),
+        'party': request.args.get('q_party', '').strip(),
+        'vehicle': request.args.get('q_vehicle', '').strip(),
+        'vehicle_type': request.args.get('q_vehicle_type', '').strip(),
+        'settlement_number': request.args.get('q_settlement_number', '').strip(),
+        'date_from': request.args.get('q_date_from', '').strip(),
+        'date_to': request.args.get('q_date_to', '').strip(),
+        'impounded': request.args.get('q_impounded', '').strip(),
+    }
+
+    sql = '''
+        SELECT c.*, u.username as created_by_name, u2.unit as officer_unit,
+               (SELECT GROUP_CONCAT(party_name, '\u3001') FROM parties WHERE case_id = c.id) as party_names,
+               (SELECT GROUP_CONCAT(vehicle_type, '\u3001') FROM parties WHERE case_id = c.id) as party_vehicle_types
+        FROM cases c
+        JOIN users u ON c.created_by=u.id
+        LEFT JOIN users u2 ON c.officer_name = u2.username
+        WHERE 1=1
+    '''
+    params = []
+
+    if filters['case_number']:
+        sql += ' AND c.case_number LIKE ?'
+        params.append(f"%{filters['case_number']}%")
+    if filters['location']:
+        sql += ' AND c.accident_location LIKE ?'
+        params.append(f"%{filters['location']}%")
+    if filters['status']:
+        sql += ' AND c.case_status=?'
+        params.append(filters['status'])
+    if filters['type']:
+        sql += ' AND c.case_type=?'
+        params.append(filters['type'])
+    if filters['party']:
+        sql += ' AND c.id IN (SELECT case_id FROM parties WHERE party_name LIKE ?)'
+        params.append(f"%{filters['party']}%")
+    if filters['officer']:
+        sql += ' AND c.officer_name LIKE ?'
+        params.append(f"%{filters['officer']}%")
+    if filters['vehicle']:
+        sql += ' AND c.vehicle_plates LIKE ?'
+        params.append(f"%{filters['vehicle']}%")
+    if filters['vehicle_type']:
+        sql += ' AND c.id IN (SELECT case_id FROM parties WHERE vehicle_type = ?)'
+        params.append(filters['vehicle_type'])
+    if filters['settlement_number']:
+        sql += ' AND c.settlement_number LIKE ?'
+        params.append(f"%{filters['settlement_number']}%")
+    if filters['date_from']:
+        sql += ' AND c.accident_time >= ?'
+        params.append(filters['date_from'])
+    if filters['date_to']:
+        sql += ' AND c.accident_time <= ?'
+        params.append(filters['date_to'])
+    if filters['impounded']:
+        sql += ' AND c.vehicle_impounded=?'
+        params.append(filters['impounded'])
+
+    sql += ' ORDER BY c.accident_time DESC'
+
+    db = get_db()
+    rows = db.execute(sql, params).fetchall()
+    db.close()
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
+    from io import BytesIO
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = '\u6848\u4ef6\u67e5\u8be2\u7ed3\u679c'
+
+    # \u8868\u5934
+    headers = ['\u6848\u53f7', '\u4e8b\u6545\u65f6\u95f4', '\u4e8b\u6545\u5730\u70b9', '\u6848\u4ef6\u7c7b\u578b',
+               '\u6848\u4ef6\u72b6\u6001', '\u529e\u6848\u4eba\u5458', '\u5f53\u4e8b\u4eba', '\u4ea4\u901a\u65b9\u5f0f',
+               '\u8f66\u724c\u53f7\u7801', '\u8f66\u8f86\u72b6\u6001', '\u5b9a\u8d23\u4e66\u53f7', '\u5929\u6c14', '\u63cf\u8ff0']
+
+    header_font = Font(bold=True, size=11)
+    header_fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+    header_font_white = Font(bold=True, size=11, color='FFFFFF')
+    thin_border = Border(
+        left=Side(style='thin'),
+        right=Side(style='thin'),
+        top=Side(style='thin'),
+        bottom=Side(style='thin')
+    )
+
+    for col, h in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col, value=h)
+        cell.font = header_font_white
+        cell.fill = header_fill
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+        cell.border = thin_border
+
+    # \u7c7b\u578b\u6620\u5c04
+    type_map = {'property_damage':'\u8d22\u4ea7\u635f\u5931','injury':'\u4f24\u4eba','fatality':'\u6b7b\u4ea1',
+                'collision':'\u78b0\u649e','multi_vehicle':'\u591a\u8f66\u78b0\u649e','single_vehicle':'\u5355\u8f66',
+                'pedestrian':'\u884c\u4eba','hit_and_run':'\u9003\u9038','drunk_driving':'\u996e\u9152\u9a7e\u8f66'}
+    status_map = {'under_investigation':'\u8c03\u67e5\u4e2d','assigned':'\u5df2\u5b9a\u8d23','closed':'\u5df2\u7ed3\u6848'}
+    impound_map = {'no':'\u672a\u6263\u7559','impounded':'\u5df2\u6263\u7559','released':'\u5df2\u653e\u884c'}
+
+    for i, row in enumerate(rows, 2):
+        officer_unit = row['officer_unit'] if row['officer_unit'] else ''
+        officer_name = row['officer_name'] if row['officer_name'] else ''
+        officer_display = f"[{officer_unit}] {officer_name}" if officer_unit and officer_name else (officer_name or '-')
+        ws.cell(row=i, column=1, value=row['case_number']).border = thin_border
+        ws.cell(row=i, column=2, value=(row['accident_time'] or '').replace('T', ' ')).border = thin_border
+        ws.cell(row=i, column=3, value=row['accident_location'] or '').border = thin_border
+        ws.cell(row=i, column=4, value=type_map.get(row['case_type'], row['case_type'] or '')).border = thin_border
+        ws.cell(row=i, column=5, value=status_map.get(row['case_status'], row['case_status'] or '')).border = thin_border
+        ws.cell(row=i, column=6, value=officer_display).border = thin_border
+        ws.cell(row=i, column=7, value=row['party_names'] or '').border = thin_border
+        ws.cell(row=i, column=8, value=row['party_vehicle_types'] or '').border = thin_border
+        ws.cell(row=i, column=9, value=row['vehicle_plates'] or '').border = thin_border
+        ws.cell(row=i, column=10, value=impound_map.get(row['vehicle_impounded'], row['vehicle_impounded'] or '')).border = thin_border
+        ws.cell(row=i, column=11, value=row['settlement_number'] or '').border = thin_border
+        ws.cell(row=i, column=12, value=row['weather'] or '').border = thin_border
+        ws.cell(row=i, column=13, value=row['description'] or '').border = thin_border
+
+    # \u8bbe\u7f6e\u5217\u5bbd
+    col_widths = [18, 20, 30, 12, 10, 18, 20, 16, 16, 10, 18, 12, 40]
+    for idx, w in enumerate(col_widths, 1):
+        ws.column_dimensions[chr(64 + idx)].width = w
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    return send_file(
+        output,
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        as_attachment=True,
+        download_name=f'\u6848\u4ef6\u67e5\u8be2\u7ed3\u679c_{datetime.date.today().isoformat()}.xlsx'
+    )
+
 
 @bp.route('/closed_case_review')
 def closed_case_review():
@@ -377,11 +528,11 @@ def archive_create_case(record_id):
         return redirect(url_for('case.case_archive'))
     case_number = _generate_case_number(db, record['accident_time'] or '')
     cursor = db.execute(
-        'INSERT INTO cases (case_number, accident_time, accident_location, case_status, '
-        'description, created_by, officer_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO cases (case_number, accident_time, accident_location, case_status, weather, '
+        'description, created_by, officer_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         (case_number, record['accident_time'] or '', record['accident_location'] or '',
          'under_investigation', record['description'] or '',
-         session['user_id'], session.get('username', ''))
+         session['user_id'], session.get('username', ''), '')
     )
     case_id = cursor.lastrowid
     if record['reporter_name']:
@@ -551,8 +702,8 @@ def manage_cases():
                 INSERT INTO cases (case_number, accident_time, accident_location, case_status, 
                                    case_type, description, settlement_number,
                                    officer_name, vehicle_plates, contact_info, vehicle_impounded,
-                                   created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   weather, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 case_number,
                 datetime.datetime.fromisoformat(data['accident_time']).isoformat(),
@@ -565,6 +716,7 @@ def manage_cases():
                 data.get('vehicle_plates'),
                 data.get('contact_info'),
                 data.get('vehicle_impounded', 'no'),
+                data.get('weather', ''),
                 session['user_id']
             ))
             
@@ -938,8 +1090,8 @@ def add_case():
             INSERT INTO cases (case_number, accident_time, accident_location, case_status, 
                                case_type, description, settlement_number,
                                officer_name, vehicle_plates, vehicle_impounded,
-                               created_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               weather, created_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             case_number,
             datetime.datetime.fromisoformat(data['accident_time']).date(),
@@ -951,6 +1103,7 @@ def add_case():
             data.get('officer_name'),
             data.get('vehicle_plates'),
             data.get('vehicle_impounded', 'no'),
+            data.get('weather', ''),
             session['user_id']
         ))
         
@@ -1049,7 +1202,7 @@ def edit_case(case_id):
             try:
                 db.execute('''
                     UPDATE cases SET
-                        accident_time=?, accident_location=?,
+                        accident_time=?, accident_location=?, weather=?,
                         case_type=?, description=?, settlement_number=?,
                         officer_name=?, vehicle_plates=?, contact_info=?, vehicle_impounded=?,
                         pending_review_type=?
@@ -1057,6 +1210,7 @@ def edit_case(case_id):
                 ''', (
                     datetime.datetime.fromisoformat(data['accident_time']).isoformat(),
                     data.get('accident_location'),
+                    data.get('weather', ''),
                     data.get('case_type', 'collision'),
                     data.get('description'),
                     data.get('settlement_number'),
@@ -1090,11 +1244,13 @@ def edit_case(case_id):
                 UPDATE cases SET
                     accident_time=?, accident_location=?, case_status=?,
                     case_type=?, description=?, settlement_number=?,
-                    officer_name=?, vehicle_plates=?, contact_info=?, vehicle_impounded=?
+                    officer_name=?, vehicle_plates=?, contact_info=?, vehicle_impounded=?,
+                    weather=?
                 WHERE id=?
             ''', (
                 datetime.datetime.fromisoformat(data['accident_time']).isoformat(),
                 data.get('accident_location'),
+                data.get('weather', ''),
                 new_case_status,
                 data.get('case_type', 'collision'),
                 data.get('description'),

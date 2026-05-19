@@ -14,7 +14,27 @@
   <a href="?dim=year" class="btn btn-sm {% if dim=='year' %}btn-primary{% else %}btn-outline-primary{% endif %} me-2">按年分析</a>
   <a href="?dim=month" class="btn btn-sm {% if dim=='month' %}btn-primary{% else %}btn-outline-primary{% endif %} me-2">按月分析</a>
   <a href="?dim=day" class="btn btn-sm {% if dim=='day' %}btn-primary{% else %}btn-outline-primary{% endif %}">按日分析</a>
+  <a href="{{ url_for('stats.analysis_export', start_date=start_date, end_date=end_date, dim=dim) }}" class="btn btn-sm btn-success ms-3">¡° 导出报告</a>
 </div>
+
+<!-- 时间段筛选 -->
+<form method="GET" class="row g-2 mb-4 align-items-end">
+  <input type="hidden" name="dim" value="{{ dim }}">
+  <div class="col-auto">
+    <label class="form-label small text-muted mb-1">起始日期</label>
+    <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date or '' }}">
+  </div>
+  <div class="col-auto">
+    <label class="form-label small text-muted mb-1">结束日期</label>
+    <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date or '' }}">
+  </div>
+  <div class="col-auto">
+    <button type="submit" class="btn btn-sm btn-primary">筛选</button>
+  </div>
+  <div class="col-auto">
+    <a href="?dim={{ dim }}" class="btn btn-sm btn-outline-secondary">重置</a>
+  </div>
+</form>
 
 <!-- 核心指标卡片 -->
 <div class="row g-3 mb-4">
@@ -52,9 +72,51 @@
   </div>
 </div>
 
+<!-- 环比 / 同比 -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small">环比 (上期)</div>
+            <div class="fs-3 fw-bold {% if stats.hb_ratio > 0 %}text-danger{% elif stats.hb_ratio < 0 %}text-success{% else %}text-secondary{% endif %}">
+              {% if stats.hb_ratio > 0 %}↑{% elif stats.hb_ratio < 0 %}↓{% endif %} {{ stats.hb_ratio|abs }}%
+            </div>
+            <div class="text-muted small mt-1">{{ stats.hb_label }}</div>
+          </div>
+          <div class="text-end">
+            <div class="text-muted small">当前期: {{ stats.total }}</div>
+            <div class="text-muted small">上期: {{ stats.total_prev }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-muted small">同比 (去年同期)</div>
+            <div class="fs-3 fw-bold {% if stats.tb_ratio > 0 %}text-danger{% elif stats.tb_ratio < 0 %}text-success{% else %}text-secondary{% endif %}">
+              {% if stats.tb_ratio > 0 %}↑{% elif stats.tb_ratio < 0 %}↓{% endif %} {{ stats.tb_ratio|abs }}%
+            </div>
+            <div class="text-muted small mt-1">{{ stats.tb_label }}</div>
+          </div>
+          <div class="text-end">
+            <div class="text-muted small">当前期: {{ stats.total }}</div>
+            <div class="text-muted small">同期: {{ stats.total_yoy }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 图表第一行：类型分布 + 状态分布 -->
 <div class="row g-3 mb-4">
-  <div class="col-md-5">
+  <div class="col-md-12">
     <div class="card border-0 shadow-sm">
       <div class="card-header bg-white fw-bold">案件类型分布</div>
       <div class="card-body" style="max-height:350px">
@@ -67,74 +129,85 @@
       </div>
     </div>
   </div>
-  <div class="col-md-7">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold">案件状态分布</div>
-      <div class="card-body" style="max-height:350px"><canvas id="statusChart"></canvas></div>
-    </div>
-  </div>
-</div>
-
-<!-- 电动车事故专项分析 -->
+<!-- 专项分析 -->
 <div class="row g-3 mb-4">
   <div class="col-12">
     <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold"><span class="text-warning">⚡</span> 电动车事故专项分析 <span class="text-muted small fw-normal">（含电动自行车/共享单车）</span></div>
+      <div class="card-header bg-white fw-bold"><span class="text-warning">\u26a1</span> 专项分析</div>
       <div class="card-body">
-        <!-- 核心指标 -->
+        <form method="GET" class="row g-3 align-items-end mb-3">
+          <input type="hidden" name="dim" value="{{ dim }}">
+          <input type="hidden" name="start_date" value="{{ start_date or '' }}">
+          <input type="hidden" name="end_date" value="{{ end_date or '' }}">
+          <div class="col-auto">
+            <label class="form-label">选择交通方式</label>
+            <select name="vt_analysis" class="form-select" onchange="this.form.submit()">
+              <option value="">--- 请选择 ---</option>
+              {% for vt in stats.vehicle_type_stats %}
+              <option value="{{ vt.type }}" {% if stats.vt_analysis == vt.type %}selected{% endif %}>{{ vt.type }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-auto">
+            <button type="submit" class="btn btn-primary">分析</button>
+          </div>
+          {% if stats.vt_analysis %}
+          <div class="col-auto">
+            <a href="?dim={{ dim }}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="btn btn-outline-secondary">清除</a>
+          </div>
+          {% endif %}
+        </form>
+
+        {% if stats.vt_analysis %}
         <div class="row g-2 mb-3">
           <div class="col-md-3">
             <div class="p-3 bg-light rounded text-center">
-              <div class="text-muted small">电动车事故总数</div>
-              <div class="fs-3 fw-bold text-warning">{{ stats.ebike_total }}</div>
+              <div class="text-muted small">{{ stats.vt_analysis }}总数</div>
+              <div class="fs-3 fw-bold text-warning">{{ stats.vt_analysis_total }}</div>
             </div>
           </div>
           <div class="col-md-3">
             <div class="p-3 bg-light rounded text-center">
-              <div class="text-muted small">占比（占全部案件）</div>
-              <div class="fs-3 fw-bold text-danger">{{ stats.ebike_proportion }}%</div>
+              <div class="text-muted small">占比</div>
+              <div class="fs-3 fw-bold text-danger">{{ stats.vt_analysis_proportion }}%</div>
             </div>
           </div>
           <div class="col-md-3">
             <div class="p-3 bg-light rounded text-center">
               <div class="text-muted small">已结案+已定责</div>
-              <div class="fs-3 fw-bold text-success">{{ stats.ebike_closed + stats.ebike_assigned }}</div>
+              <div class="fs-3 fw-bold text-success">{{ stats.vt_analysis_closed + stats.vt_analysis_assigned }}</div>
             </div>
           </div>
           <div class="col-md-3">
             <div class="p-3 bg-light rounded text-center">
               <div class="text-muted small">办结率</div>
-              <div class="fs-3 fw-bold text-info">{{ stats.ebike_rate }}%</div>
+              <div class="fs-3 fw-bold text-info">{{ stats.vt_analysis_rate }}%</div>
             </div>
           </div>
         </div>
-        <!-- 图表：趋势 + 类型分布 -->
         <div class="row">
           <div class="col-md-8">
-            <canvas id="ebikeTrendChart"></canvas>
+            <canvas id="vtAnalysisTrendChart"></canvas>
           </div>
           <div class="col-md-4">
-            <h6 class="text-muted mb-2">电动车事故类型分布</h6>
-            <canvas id="ebikeTypeChart"></canvas>
+            <h6 class="text-muted mb-2">案件类型分布</h6>
+            <canvas id="vtAnalysisTypeChart"></canvas>
           </div>
         </div>
+        <div class="row mt-3">
+          <div class="col-md-6">
+            <h6 class="text-muted mb-2">事故多发时间</h6>
+            <canvas id="vtAnalysisHourChart"></canvas>
+          </div>
+          <div class="col-md-6">
+            <h6 class="text-muted mb-2">事故多发地点</h6>
+            <canvas id="vtAnalysisLocChart"></canvas>
+          </div>
+        </div>
+        {% else %}
+        <div class="text-muted text-center p-4">从上方下拉菜单中选择交通方式查看专项统计分析</div>
+        {% endif %}
       </div>
-    </div>
-  </div>
-</div>
-
-<!-- 各单位办案数量统计 + 案件趋势 -->
-<div class="row g-3 mb-4">
-  <div class="col-md-5">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold">各单位办案数量统计</div>
-      <div class="card-body" style="max-height:350px"><canvas id="officerChart"></canvas></div>
-    </div>
-  </div>
-  <div class="col-md-7">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold">案件趋势</div>
-      <div class="card-body" style="max-height:350px"><canvas id="trendChart"></canvas></div>
     </div>
   </div>
 </div>
@@ -143,39 +216,99 @@
 <div class="row g-3 mb-4">
   <div class="col-12">
     <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold"><span class="text-primary">🚗</span> 当事人交通方式统计 <span class="text-muted small fw-normal">（事故当事人使用的交通方式数量）</span></div>
+      <div class="card-header bg-white fw-bold"><span class="text-primary">\ud83d\ude97</span> 当事人交通方式统计</div>
       <div class="card-body">
-        <div class="row">
-          <div class="col-md-6">
-            <canvas id="vehicleTypeChart"></canvas>
+        <form method="GET" class="row g-3 align-items-end">
+          <input type="hidden" name="dim" value="{{ dim }}">
+          <input type="hidden" name="start_date" value="{{ start_date or '' }}">
+          <input type="hidden" name="end_date" value="{{ end_date or '' }}">
+          <div class="col-auto">
+            <label class="form-label">选择交通方式</label>
+            <select name="q_vehicle_type" class="form-select" onchange="this.form.submit()">
+              <option value="">全部交通方式</option>
+              {% for vt in stats.vehicle_type_stats %}
+              <option value="{{ vt.type }}" {% if stats.selected_vt == vt.type %}selected{% endif %}>{{ vt.type }} ({{ vt.cnt }})</option>
+              {% endfor %}
+            </select>
           </div>
-          <div class="col-md-6">
-            <h6 class="text-muted mb-2">交通方式分布</h6>
-            <canvas id="vehicleTypePieChart"></canvas>
+          <div class="col-auto">
+            <button type="submit" class="btn btn-primary">筛选</button>
+          </div>
+          {% if stats.selected_vt %}
+          <div class="col-auto">
+            <a href="?dim={{ dim }}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}" class="btn btn-outline-secondary">清除筛选</a>
+          </div>
+          {% endif %}
+        </form>
+
+        {% if stats.selected_vt %}
+        <hr>
+        <div class="row g-3">
+          <div class="col-md-3">
+            <div class="p-3 bg-light rounded text-center">
+              <div class="text-muted small">当事人总数</div>
+              <div class="fs-3 fw-bold text-primary">{{ stats.vt_filtered_total }}</div>
+            </div>
           </div>
         </div>
+
+        <div class="row g-3 mt-2">
+          <div class="col-md-6">
+            <div class="card">
+              <div class="card-header small fw-bold">案件类型分布</div>
+              <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                  <thead><tr><th>类型</th><th>数量</th></tr></thead>
+                  <tbody>
+                  {% for t in stats.vt_filtered_types %}
+                    <tr><td>{{ {'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒驾车'}.get(t.type, t.type) }}</td><td>{{ t.cnt }}</td></tr>
+                  {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card">
+              <div class="card-header small fw-bold">案件状态分布</div>
+              <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                  <thead><tr><th>状态</th><th>数量</th></tr></thead>
+                  <tbody>
+                  {% for s in stats.vt_filtered_statuses %}
+                    <tr><td>{{ {'pending':'待处理','under_investigation':'调查中','in_mediation':'调解中','assigned':'已定责','closed':'已结案'}.get(s.status, s.status) }}</td><td>{{ s.cnt }}</td></tr>
+                  {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="text-muted text-center p-4">请从上方下拉菜单中选择交通方式查看统计详情</div>
+        {% endif %}
       </div>
     </div>
   </div>
 </div>
-
-
-<!-- 接警单状态分布 + 事故多发地点 -->
+<!-- 案件趋势图 -->
 <div class="row g-3 mb-4">
-  <div class="col-md-5">
+  <div class="col-12">
     <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold">接警单状态分布</div>
-      <div class="card-body" style="max-height:350px"><canvas id="incidentStatusChart"></canvas></div>
-    </div>
-  </div>
-  <div class="col-md-7">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold">事故多发地点 Top 10</div>
-      <div class="card-body" style="max-height:350px"><canvas id="locationChart"></canvas></div>
+      <div class="card-header bg-white fw-bold">案件趋势图 · 新增案件趋势</div>
+      <div class="card-body"><canvas id="trendChart"></canvas></div>
     </div>
   </div>
 </div>
-
+<!-- 事故多发地点 Top 10 -->
+<div class="row g-3 mb-4">
+  <div class="col-md-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-bold">事故多发地点 Top 10</div>
+      <div class="card-body" style="height:220px"><canvas id="locationChart"></canvas></div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -260,29 +393,6 @@ function initCharts() {
     }
   } catch(e) { console.error('statusChart error:', e); }
 
-  // 各单位办案数量柱状图（指挥平台 + 视频快处）
-  try {
-    const ofd = {{ stats.officer_stats | tojson }};
-    const vfd = {{ stats.video_officer_stats | tojson }};
-    if (ofd && ofd.length) {
-      new Chart(document.getElementById('officerChart'), {
-        type:'bar',
-        data:{
-          labels: ofd.map(d => d.officer),
-          datasets:[
-            { label:'指挥平台', data: ofd.map(d=>d.cnt), backgroundColor: '#1976d2' },
-            { label:'视频快处', data: vfd.map(d=>d.cnt), backgroundColor: '#e65100' }
-          ]
-        },
-        options:{ responsive:true,
-                 plugins:{ legend:{position:'top'} },
-                 scales:{ y:{ beginAtZero:true, ticks:{ precision:0 } } } }
-      });
-    } else {
-      document.getElementById('officerChart').parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
-    }
-  } catch(e) { console.error('officerChart error:', e); }
-
   // 案件趋势折线图
   try {
     const trd = {{ stats.trend | tojson }};
@@ -303,161 +413,7 @@ function initCharts() {
     }
   } catch(e) { console.error('trendChart error:', e); }
 
-  // 接警单状态柱状图
-  try {
-    const isd = {{ stats.incident_status_stats | tojson }};
-    if (isd && isd.length) {
-      new Chart(document.getElementById('incidentStatusChart'), {
-        type:'bar',
-        data:{
-          labels: isd.map(d => incidentStatusLabels[d.status]||d.status),
-          datasets:[{ label:'数量', data: isd.map(d=>d.cnt),
-                      backgroundColor:'#1976d2' }]
-        },
-        options:{ responsive:true, plugins:{ legend:{display:false} },
-                 scales:{ y:{ beginAtZero:true, ticks:{ precision:0 } } } }
-      });
-    } else {
-      document.getElementById('incidentStatusChart').parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
-    }
-  } catch(e) { console.error('incidentStatusChart error:', e); }
-
-  // 电动车事故趋势折线图
-  try {
-    const etd = {{ stats.ebike_trend | tojson }};
-    if (etd && etd.length) {
-      new Chart(document.getElementById('ebikeTrendChart'), {
-        type:'line',
-        data:{
-          labels: etd.map(d => d.label),
-          datasets:[{ label:'电动车事故', data: etd.map(d=>d.cnt),
-                      borderColor:'#ff9800', backgroundColor:'rgba(255,152,0,0.1)',
-                      fill:true, tension:0.3 }]
-        },
-        options:{ responsive:true,
-                 plugins:{ legend:{display:false},
-                   tooltip:{ callbacks:{ label: function(ctx) { return ctx.parsed.y + '\u8d77'; } } } },
-                 scales:{ y:{ beginAtZero:true, ticks:{ precision:0 } } } }
-      });
-    } else {
-      document.getElementById('ebikeTrendChart').parentElement.innerHTML = '<div class="text-muted p-3">\u6682\u65e0\u7535\u52a8\u8f66\u4e8b\u6545\u8d8b\u52bf\u6570\u636e</div>';
-    }
-  } catch(e) { console.error('ebikeTrendChart error:', e); }
-
-  // 电动车事故类型饼图
-  try {
-    const etd2 = {{ stats.ebike_type_stats | tojson }};
-    const typeLabels2 = {
-      'property_damage':'\u8d22\u4ea7\u635f\u5931','injury':'\u4f24\u4eba','fatality':'\u6b7b\u4ea1',
-      'collision':'\u78b0\u649e','multi_vehicle':'\u591a\u8f66\u78b0\u649e','single_vehicle':'\u5355\u8f66',
-      'pedestrian':'\u884c\u4eba','hit_and_run':'\u9003\u9038','drunk_driving':'\u996e\u9152',
-      'rear_end':'\u8ffd\u5c3e','scrape':'\u522e\u64e6'
-    };
-    if (etd2 && etd2.length) {
-      new Chart(document.getElementById('ebikeTypeChart'), {
-        type:'doughnut',
-        data:{
-          labels: etd2.map(d => typeLabels2[d.type]||d.type),
-          datasets:[{ data: etd2.map(d=>d.cnt), backgroundColor: EBIKE_COLORS }]
-        },
-        options:{ responsive:true, plugins:{ legend:{position:'bottom', labels:{boxWidth:12,font:{size:11}}} } }
-      });
-    } else {
-      document.getElementById('ebikeTypeChart').parentElement.innerHTML = '<div class="text-muted p-3">\u6682\u65e0\u6570\u636e</div>';
-    }
-  } catch(e) { console.error('ebikeTypeChart error:', e); }
-
-  // 当事人交通方式统计（标注数量与百分比）
-  try {
-    const vtd = {{ stats.vehicle_type_stats | tojson }};
-    if (vtd && vtd.length) {
-      const vtd_total = vtd.reduce((s, d) => s + d.cnt, 0);
-      new Chart(document.getElementById('vehicleTypeChart'), {
-        type:'bar',
-        data:{
-          labels: vtd.map(d => d.type),
-          datasets:[{ label:'数量', data: vtd.map(d=>d.cnt), backgroundColor:'#0288d1' }]
-        },
-        options:{
-          responsive:true,
-          plugins:{
-            legend:{display:false},
-            tooltip:{
-              callbacks:{
-                label: function(ctx) {
-                  const pct = vtd_total > 0 ? (ctx.parsed.y / vtd_total * 100).toFixed(1) : 0;
-                  return ctx.parsed.y + '\u4eba (' + pct + '%)';
-                }
-              }
-            }
-          },
-          scales:{ y:{ beginAtZero:true, ticks:{ precision:0 } } }
-        },
-        plugins:[{
-          id:'barLabels',
-          afterDraw: function(chart) {
-            const ctx = chart.ctx;
-            chart.data.datasets.forEach(function(ds, i) {
-              const meta = chart.getDatasetMeta(i);
-              meta.data.forEach(function(bar, idx) {
-                const val = ds.data[idx];
-                const pct = vtd_total > 0 ? (val / vtd_total * 100).toFixed(1) : 0;
-                ctx.fillStyle = '#333';
-                ctx.font = '10px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText(val + ' (' + pct + '%)', bar.x, bar.y - 4);
-              });
-            });
-          }
-        }]
-      });
-      new Chart(document.getElementById('vehicleTypePieChart'), {
-        type:'doughnut',
-        data:{
-          labels: vtd.map(d => d.type),
-          datasets:[{ data: vtd.map(d=>d.cnt), backgroundColor:['#0288d1','#e65100','#388e3c','#fbc02d','#7b1fa2','#c2185b','#1976d2','#c62828','#888','#4caf50','#ff9800'] }]
-        },
-        options:{
-          responsive:true,
-          plugins:{
-            legend:{
-              position:'bottom',
-              labels:{
-                boxWidth:12,
-                font:{size:11},
-                generateLabels: function(chart) {
-                  const data = chart.data;
-                  const total = data.datasets[0].data.reduce((a,b)=>a+b,0);
-                  return data.labels.map(function(label, i) {
-                    const val = data.datasets[0].data[i];
-                    const pct = total > 0 ? (val / total * 100).toFixed(1) : 0;
-                    return {
-                      text: label + ': ' + val + ' (' + pct + '%)',
-                      fillStyle: data.datasets[0].backgroundColor[i],
-                      hidden: false,
-                      index: i
-                    };
-                  });
-                }
-              }
-            },
-            tooltip:{
-              callbacks:{
-                label: function(ctx) {
-                  const pct = vtd_total > 0 ? (ctx.parsed / vtd_total * 100).toFixed(1) : 0;
-                  return ctx.parsed + '\u4eba (' + pct + '%)';
-                }
-              }
-            }
-          }
-        }
-      });
-    } else {
-      document.getElementById('vehicleTypeChart').parentElement.innerHTML = '<div class="text-muted p-3">\u6682\u65e0\u4ea4\u901a\u65b9\u5f0f\u6570\u636e</div>';
-    }
-  } catch(e) { console.error('vehicleTypeChart error:', e); }
-
-  // 案发地点前十柱状图
+// 案发地点前十柱状图
   try {
     const lcd = {{ stats.location_stats | tojson }};
     if (lcd && lcd.length) {
@@ -467,13 +423,126 @@ function initCharts() {
           labels: lcd.map(d => d.location),
           datasets:[{ label:'数量', data: lcd.map(d=>d.cnt), backgroundColor:'#7b1fa2' }]
         },
-        options:{ indexAxis:'y', responsive:true, plugins:{ legend:{display:false} },
-                 scales:{ x:{ beginAtZero:true, ticks:{ precision:0 } } } }
+        options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+                 plugins:{ legend:{display:false} },
+                 scales:{ x:{ beginAtZero:true, ticks:{ precision:0 } },
+                          y:{ ticks:{ font:{ size:12 } } } } }
       });
     } else {
       document.getElementById('locationChart').parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
     }
   } catch(e) { console.error('locationChart error:', e); }
+
+  // 专项分析 - 趋势图
+  try {
+    const vtd = {{ stats.vt_analysis_trend | tojson }};
+    if (vtd && vtd.length) {
+      new Chart(document.getElementById('vtAnalysisTrendChart'), {
+        type:'line',
+        data:{
+          labels: vtd.map(d => d.label),
+          datasets:[{ label:'新增案件', data: vtd.map(d=>d.cnt),
+                      borderColor:'#e65100', backgroundColor:'rgba(230,81,0,0.1)',
+                      fill:true, tension:0.3 }]
+        },
+        options:{ responsive:true, plugins:{ legend:{display:false} },
+                 scales:{ y:{ beginAtZero:true, ticks:{ precision:0 } } } }
+      });
+    } else {
+      var el = document.getElementById('vtAnalysisTrendChart');
+      if(el) el.parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
+    }
+  } catch(e) { console.error('vtAnalysisTrendChart error:', e); }
+
+  // 专项分析 - 案件类型分布
+  try {
+    const vttp = {{ stats.vt_analysis_type_stats | tojson }};
+    if (vttp && vttp.length) {
+      new Chart(document.getElementById('vtAnalysisTypeChart'), {
+        type:'pie',
+        data:{
+          labels: vttp.map(d => typeLabels[d.type]||d.type),
+          datasets:[{ data: vttp.map(d=>d.cnt), backgroundColor: COLORS }]
+        },
+        options:{ responsive:true, plugins:{ legend:{ display:false } } }
+      });
+    } else {
+      var el = document.getElementById('vtAnalysisTypeChart');
+      if(el) el.parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
+    }
+  } catch(e) { console.error('vtAnalysisTypeChart error:', e); }
+
+  // 专项分析 - 事故多发时间 (小时分布)
+  try {
+    const vth = {{ stats.vt_analysis_hour_stats | tojson }};
+    if (vth && vth.length) {
+      new Chart(document.getElementById('vtAnalysisHourChart'), {
+        type:'bar',
+        data:{
+          labels: vth.map(d => d.hour + '时'),
+          datasets:[{ label:'数量', data: vth.map(d=>d.cnt), backgroundColor:'#0288d1' }]
+        },
+        options:{ responsive:true, plugins:{ legend:{display:false} },
+                 scales:{ y:{ beginAtZero:true, ticks:{ precision:0 } } } }
+      });
+    } else {
+      var el = document.getElementById('vtAnalysisHourChart');
+      if(el) el.parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
+    }
+  } catch(e) { console.error('vtAnalysisHourChart error:', e); }
+
+  // 专项分析 - 事故多发地点
+  try {
+    const vtl = {{ stats.vt_analysis_loc_stats | tojson }};
+    if (vtl && vtl.length) {
+      new Chart(document.getElementById('vtAnalysisLocChart'), {
+        type:'bar',
+        data:{
+          labels: vtl.map(d => d.location),
+          datasets:[{ label:'数量', data: vtl.map(d=>d.cnt), backgroundColor:'#c2185b' }]
+        },
+        options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+                 plugins:{ legend:{display:false} },
+                 scales:{ x:{ beginAtZero:true, ticks:{ precision:0 } },
+                          y:{ ticks:{ font:{ size:12 } } } } }
+      });
+    } else {
+      var el = document.getElementById('vtAnalysisLocChart');
+      if(el) el.parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
+    }
+  } catch(e) { console.error('vtAnalysisLocChart error:', e); }
 }
 </script>
+<script>
+// 保存和恢复滚动位置 - 下拉菜单选择后不回顶部
+document.querySelectorAll('select[onchange*="submit"]').forEach(function(sel) {
+  sel.addEventListener('change', function() {
+    sessionStorage.setItem('stats_scrollY', window.scrollY);
+  });
+});
+window.addEventListener('load', function() {
+  var saved = sessionStorage.getItem('stats_scrollY');
+  if (saved) {
+    sessionStorage.removeItem('stats_scrollY');
+    setTimeout(function() { window.scrollTo(0, parseInt(saved)); }, 100);
+  }
+});
+</script>
 {% endblock %}
+</div>
+<form method="GET" class="row g-2 mb-3 align-items-end">
+  <div class="col-auto">
+    <label class="form-label small text-muted mb-1">起始日期</label>
+    <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date or '' }}">
+  </div>
+  <div class="col-auto">
+    <label class="form-label small text-muted mb-1">结束日期</label>
+    <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date or '' }}">
+  </div>
+  <div class="col-auto">
+    <button type="submit" class="btn btn-sm btn-primary">筛选</button>
+  </div>
+  <div class="col-auto">
+    <a href="?" class="btn btn-sm btn-outline-secondary">重置</a>
+  </div>
+</form>

@@ -261,7 +261,7 @@ def new_incident():
                 INSERT INTO incidents
                     (incident_number, received_at, accident_time, location, incident_type,
                      caller_info, description, source, status, created_by)
-                VALUES (?,?,?,?,?,?,?,?,?,?)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)
             ''', (
                 incident_number,
                 data.get('received_at'),
@@ -485,7 +485,7 @@ def api_merge_incidents():
             INSERT INTO incidents
                 (incident_number, received_at, location, incident_type,
                  caller_info, description, source, status, created_by, merged_into)
-            VALUES (?,?,?,?,?,?,?,?,?,?)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?)
         ''', (
             incident_number,
             data.get('received_at'),
@@ -1225,8 +1225,8 @@ def create_case_from_incident(iid):
                 INSERT INTO cases
                     (case_number, accident_time, accident_location, case_status,
                      case_type, description, officer_name, vehicle_plates,
-                     contact_info, vehicle_impounded, incident_id, created_by)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                     contact_info, vehicle_impounded, incident_id, weather, created_by)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
             ''', (
                 case_number,
                 data.get('accident_time'),
@@ -1239,6 +1239,7 @@ def create_case_from_incident(iid):
                 data.get('contact_info'),
                 data.get('vehicle_impounded', 'no'),
                 iid,
+                data.get('weather', ''),
                 session['user_id'],
             ))
             case_id = cursor.lastrowid
@@ -1264,6 +1265,22 @@ def create_case_from_incident(iid):
                 UPDATE incidents SET status='case_created', case_id=?
                 WHERE id=?
             ''', (case_id, iid))
+
+            # 写入案件分配追踪记录
+            if officer_name:
+                db.execute('''
+                    INSERT INTO case_transfer_log
+                        (case_id, case_number, from_holder, to_holder, transfer_type, operator_id, operator_name)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                ''', (
+                    case_id,
+                    case_number,
+                    '接警单创建',
+                    officer_name,
+                    'assign',
+                    session['user_id'],
+                    session.get('username', '未知')
+                ))
             db.commit()
             flash(f'案件 {case_number} 创建成功！', 'success')
             
@@ -1345,8 +1362,8 @@ def mark_case_status(iid):
                 INSERT INTO cases
                     (case_number, accident_time, accident_location, case_status,
                      case_type, description, officer_name, contact_info,
-                     incident_id, created_by)
-                VALUES (?,?,?,?,?,?,?,?,?,?)
+                     incident_id, weather, created_by)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)
             ''', (
                 case_number,
                 inc['received_at'],
@@ -1357,6 +1374,7 @@ def mark_case_status(iid):
                 officer_name,
                 inc['caller_info'] or '',
                 iid,
+                '',
                 session['user_id'],
             ))
             case_id = cursor.lastrowid

@@ -7,6 +7,7 @@ import re
 import json
 import sqlite3
 import os
+import license_control
 
 bp = Blueprint('system', __name__, template_folder='templates')
 
@@ -591,6 +592,8 @@ def system_settings():
         backups = sorted(os.listdir(backup_dir), reverse=True)
 
     # 数据库统计信息
+    license_status = license_control.status(current_app)
+
     db_size = os.path.getsize('cases.db') if os.path.exists('cases.db') else 0
     case_cnt = db.execute('SELECT COUNT(*) as cnt FROM cases').fetchone()['cnt']
     user_cnt = db.execute('SELECT COUNT(*) as cnt FROM users').fetchone()['cnt']
@@ -611,6 +614,7 @@ def system_settings():
         user_cnt=user_cnt,
         inc_cnt=inc_cnt,
         logs=logs,
+        license_status=license_status,
     )
 
 # ==================== 接警单（指挥平台 / 视频快处）====================

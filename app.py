@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
 交通事故案件管理系统 - Web 应用入口
@@ -639,6 +639,7 @@ from system_bp import bp as system_bp
 from user_bp import bp as user_bp
 from video_bp import bp as video_bp
 from reconcile_bp import bp as reconcile_bp
+from tracking_bp import bp as tracking_bp
 
 app.register_blueprint(case_bp)
 app.register_blueprint(incident_bp)
@@ -647,6 +648,7 @@ app.register_blueprint(system_bp)
 app.register_blueprint(user_bp)
 app.register_blueprint(video_bp)
 app.register_blueprint(reconcile_bp)
+app.register_blueprint(tracking_bp)
 
 
 if __name__ == '__main__':

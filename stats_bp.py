@@ -21,20 +21,54 @@ def stats():
 
     db = get_db()
 
-    total = db.execute('SELECT COUNT(*) as cnt FROM cases').fetchone()['cnt']
+    # 自定义时间段筛选
+    start_date = request.args.get("start_date", "")
+    end_date = request.args.get("end_date", "")
+
+    # 案件日期过滤
+    date_where = ""
+    date_params = []
+    if start_date and end_date:
+        date_where = " AND date(created_at) >= ? AND date(created_at) <= ?"
+        date_params = [start_date, end_date]
+    elif start_date:
+        date_where = " AND date(created_at) >= ?"
+        date_params = [start_date]
+    elif end_date:
+        date_where = " AND date(created_at) <= ?"
+        date_params = [end_date]
+
+    # 接警单日期过滤
+    incident_date_where = ""
+    incident_date_params = []
+    if start_date and end_date:
+        incident_date_where = " AND date(received_at) >= ? AND date(received_at) <= ?"
+        incident_date_params = [start_date, end_date]
+    elif start_date:
+        incident_date_where = " AND date(received_at) >= ?"
+        incident_date_params = [start_date]
+    elif end_date:
+        incident_date_where = " AND date(received_at) <= ?"
+        incident_date_params = [end_date]
+
+    total = db.execute('SELECT COUNT(*) as cnt FROM cases WHERE 1=1' + date_where, date_params).fetchone()['cnt']
 
     type_stats = db.execute('''
         SELECT case_type, COUNT(*) as cnt
         FROM cases
+        WHERE 1=1
+    ''' + date_where + '''
         GROUP BY case_type
         ORDER BY cnt DESC
-    ''').fetchall()
+    ''', date_params).fetchall()
 
     status_stats = db.execute('''
         SELECT case_status, COUNT(*) as cnt
         FROM cases
+        WHERE 1=1
+    ''' + date_where + '''
         GROUP BY case_status
-    ''').fetchall()
+    ''', date_params).fetchall()
 
     # 接警单状态统计
     incident_status_stats = db.execute('''
@@ -44,28 +78,64 @@ def stats():
         ORDER BY cnt DESC
     ''').fetchall()
 
-    closed = db.execute("SELECT COUNT(*) as cnt FROM cases WHERE case_status='closed'").fetchone()['cnt']
+    closed = db.execute("SELECT COUNT(*) as cnt FROM cases WHERE case_status='closed'" + date_where, date_params).fetchone()['cnt']
     resolution_rate = round(closed / total * 100, 1) if total > 0 else 0
 
     now = datetime.date.today()
     month_start = now.replace(day=1).isoformat()
-    month_new = db.execute(
-        "SELECT COUNT(*) as cnt FROM cases WHERE created_at >= ?", (month_start,)
-    ).fetchone()['cnt']
+    if start_date:
+        month_new = db.execute(
+            "SELECT COUNT(*) as cnt FROM cases WHERE date(created_at) >= ?" + date_where,
+            [start_date] + date_params
+        ).fetchone()['cnt']
+    else:
+        month_new = db.execute(
+            "SELECT COUNT(*) as cnt FROM cases WHERE created_at >= ?", (month_start,)
+        ).fetchone()['cnt']
 
-    # 时间维度分析
+        # 时间维度分析
     dim = request.args.get('dim', 'month')  # year, month, day
 
-    if dim == 'year':
+    # 如果有自定义时间段，按趋势展示
+    if start_date and end_date:
+        from datetime import timedelta
+        trend = []
+        s = datetime.date.fromisoformat(start_date)
+        e = datetime.date.fromisoformat(end_date)
+        days = (e - s).days
+        if days <= 62:
+            # 62天内按日展示
+            for i in range(days + 1):
+                d = s + timedelta(days=i)
+                day_str = d.isoformat()
+                cnt = db.execute(
+                    "SELECT COUNT(*) as cnt FROM cases WHERE date(created_at)=?", (day_str,)
+                ).fetchone()['cnt']
+                trend.append({'label': day_str[5:], 'cnt': cnt})
+        else:
+            # 超过62天按月展示
+            cur = s.replace(day=1)
+            while cur <= e:
+                month_str = cur.strftime('%Y-%m')
+                if cur.month == 12:
+                    nxt = cur.replace(year=cur.year+1, month=1)
+                else:
+                    nxt = cur.replace(month=cur.month+1)
+                cnt = db.execute(
+                    "SELECT COUNT(*) as cnt FROM cases WHERE date(created_at) >= ? AND date(created_at) < ?",
+                    (cur.isoformat(), nxt.isoformat())
+                ).fetchone()['cnt']
+                trend.append({'label': month_str, 'cnt': cnt})
+                cur = nxt
+    elif dim == 'year':
         # 按年统计：最近5年
         trend = []
         for i in range(4, -1, -1):
             y = now.year - i
-            year_str = "{y}"
             cnt = db.execute(
-                "SELECT COUNT(*) as cnt FROM cases WHERE strftime('%Y', created_at)=?", (year_str,)
+                "SELECT COUNT(*) as cnt FROM cases WHERE strftime('%Y', created_at)=?", (str(y),)
             ).fetchone()['cnt']
-            trend.append({'label': year_str + '年', 'cnt': cnt})
+            trend.append({'label': str(y) + '年', 'cnt': cnt})
     elif dim == 'day':
         # 按日统计：最近30天
         trend = []
@@ -75,7 +145,7 @@ def stats():
             cnt = db.execute(
                 "SELECT COUNT(*) as cnt FROM cases WHERE date(created_at)=?", (day_str,)
             ).fetchone()['cnt']
-            trend.append({'label': day_str[5:], 'cnt': cnt})  # 显示 MM-DD
+            trend.append({'label': day_str[5:], 'cnt': cnt})
     else:
         # 按月统计：最近6个月（默认）
         trend = []
@@ -85,13 +155,12 @@ def stats():
             while m <= 0:
                 m += 12
                 y -= 1
-            month_str = "{y}-{m:02d}"
+            month_str = f"{y}-{m:02d}"
             cnt = db.execute(
                 "SELECT COUNT(*) as cnt FROM cases WHERE strftime('%Y-%m', created_at)=?", (month_str,)
             ).fetchone()['cnt']
             trend.append({'label': month_str, 'cnt': cnt})
-
-    # 办案人员统计 - 按固定分组列出所有队的办案数量
+# 办案人员统计 - 按固定分组列出所有队的办案数量
     UNIT_GROUPS = [
         '办案一组', '办案二组', '办案三组', '办案四组',
         '办案五组', '办案六组', '办案七组', '办案八组',
@@ -117,83 +186,56 @@ def stats():
     video_cnt_map = {r['assigned_unit']: r['cnt'] for r in video_officer_rows}
     video_officer_stats = [{'officer': g, 'cnt': video_cnt_map.get(g, 0)} for g in UNIT_GROUPS]
 
-    # ====== 电动车事故专项统计 ======
-    # 统计涉及电动自行车的案件总数
-    ebike_total = db.execute('''
-        SELECT COUNT(*) as cnt
-        FROM parties p
-        WHERE (p.vehicle_type = '\u7535\u52a8\u81ea\u884c\u8f66' OR p.vehicle_type = '\u5171\u4eab\u5355\u8f66')
-    ''').fetchone()['cnt']
-
-    # 电动车事故结案数
-    ebike_closed = db.execute('''
-        SELECT COUNT(DISTINCT c.id) as cnt
-        FROM cases c
-        JOIN parties p ON p.case_id = c.id
-        WHERE (p.vehicle_type = '\u7535\u52a8\u81ea\u884c\u8f66' OR p.vehicle_type = '\u5171\u4eab\u5355\u8f66') AND c.case_status = 'closed'
-    ''').fetchone()['cnt']
-
-    # 电动车事故定责数
-    ebike_assigned = db.execute('''
-        SELECT COUNT(DISTINCT c.id) as cnt
-        FROM cases c
-        JOIN parties p ON p.case_id = c.id
-        WHERE (p.vehicle_type = '\u7535\u52a8\u81ea\u884c\u8f66' OR p.vehicle_type = '\u5171\u4eab\u5355\u8f66') AND c.case_status = 'assigned'
-    ''').fetchone()['cnt']
-
-    # 电动车事故结案率
-    ebike_done = ebike_closed + ebike_assigned
-    ebike_rate = round(ebike_done / ebike_total * 100, 1) if ebike_total > 0 else 0
-    ebike_proportion = round(ebike_total / total * 100, 1) if total > 0 else 0
-
-    # 电动车事故趋势（按当前 dim）
-    ebike_trend = []
-    if dim == 'year':
-        for i in range(4, -1, -1):
-            y = now.year - i
-            year_str = f"{y}"
-            cnt = db.execute(
-                "SELECT COUNT(DISTINCT c.id) as cnt FROM cases c JOIN parties p ON p.case_id = c.id "
-                "WHERE p.vehicle_type='\u7535\u52a8\u81ea\u884c\u8f66' AND strftime('%Y', c.created_at)=?",
-                (year_str,)
-            ).fetchone()['cnt']
-            ebike_trend.append({'label': year_str + '\u5e74', 'cnt': cnt})
-    elif dim == 'day':
-        for i in range(29, -1, -1):
-            d = now - datetime.timedelta(days=i)
-            day_str = d.isoformat()
-            cnt = db.execute(
-                "SELECT COUNT(DISTINCT c.id) as cnt FROM cases c JOIN parties p ON p.case_id = c.id "
-                "WHERE p.vehicle_type='\u7535\u52a8\u81ea\u884c\u8f66' AND date(c.created_at)=?",
-                (day_str,)
-            ).fetchone()['cnt']
-            ebike_trend.append({'label': day_str[5:], 'cnt': cnt})
-    else:
-        for i in range(5, -1, -1):
-            y = now.year
-            m = now.month - i
-            while m <= 0:
-                m += 12
-                y -= 1
-            month_str = f"{y}-{m:02d}"
-            cnt = db.execute(
-                "SELECT COUNT(DISTINCT c.id) as cnt FROM cases c JOIN parties p ON p.case_id = c.id "
-                "WHERE p.vehicle_type='\u7535\u52a8\u81ea\u884c\u8f66' AND strftime('%Y-%m', c.created_at)=?",
-                (month_str,)
-            ).fetchone()['cnt']
-            ebike_trend.append({'label': month_str, 'cnt': cnt})
-
-    # 电动车事故类型分布
-    ebike_type_stats = db.execute('''
-        SELECT c.case_type, COUNT(DISTINCT c.id) as cnt
-        FROM cases c
-        JOIN parties p ON p.case_id = c.id
-        WHERE (p.vehicle_type = '\u7535\u52a8\u81ea\u884c\u8f66' OR p.vehicle_type = '\u5171\u4eab\u5355\u8f66')
-          AND c.case_type IS NOT NULL AND c.case_type != ''
-        GROUP BY c.case_type
-        ORDER BY cnt DESC
-    ''').fetchall()
-
+    # ====== 专项分析：按交通方式统计 ======
+    vt_analysis = request.args.get('vt_analysis', '').strip()
+    vt_analysis_total = 0
+    vt_analysis_closed = 0
+    vt_analysis_assigned = 0
+    vt_analysis_rate = 0
+    vt_analysis_proportion = 0
+    vt_analysis_trend = []
+    vt_analysis_type_stats = []
+    vt_analysis_hour_stats = []
+    vt_analysis_loc_stats = []
+    if vt_analysis:
+        vt_analysis_total = db.execute(
+            "SELECT COUNT(*) as cnt FROM parties p WHERE p.vehicle_type=?", (vt_analysis,)).fetchone()['cnt']
+        cr = db.execute("SELECT COUNT(DISTINCT c.id) as cnt FROM cases c JOIN parties p ON p.case_id=c.id WHERE p.vehicle_type=? AND c.case_status='closed'", (vt_analysis,)).fetchone()
+        vt_analysis_closed = cr['cnt'] if cr else 0
+        ar = db.execute("SELECT COUNT(DISTINCT c.id) as cnt FROM cases c JOIN parties p ON p.case_id=c.id WHERE p.vehicle_type=? AND c.case_status='assigned'", (vt_analysis,)).fetchone()
+        vt_analysis_assigned = ar['cnt'] if ar else 0
+        vt_done = vt_analysis_closed + vt_analysis_assigned
+        vt_analysis_rate = round(vt_done / vt_analysis_total * 100, 1) if vt_analysis_total > 0 else 0
+        vt_analysis_proportion = round(vt_analysis_total / total * 100, 1) if total > 0 else 0
+        if dim == 'year':
+            for i in range(4, -1, -1):
+                y = now.year - i
+                c = db.execute("SELECT COUNT(DISTINCT c.id) FROM cases c JOIN parties p ON p.case_id=c.id WHERE p.vehicle_type=? AND strftime('%Y',c.created_at)=?", (vt_analysis, str(y))).fetchone()[0] or 0
+                vt_analysis_trend.append({'label': str(y)+'年', 'cnt': c})
+        elif dim == 'day':
+            for i in range(29, -1, -1):
+                d = now - datetime.timedelta(days=i)
+                c = db.execute("SELECT COUNT(DISTINCT c.id) FROM cases c JOIN parties p ON p.case_id=c.id WHERE p.vehicle_type=? AND date(c.created_at)=?", (vt_analysis, d.isoformat())).fetchone()[0] or 0
+                vt_analysis_trend.append({'label': d.isoformat()[5:], 'cnt': c})
+        else:
+            for i in range(5, -1, -1):
+                y = now.year; m = now.month - i
+                while m <= 0: m += 12; y -= 1
+                ms = f"{y}-{m:02d}"
+                c = db.execute("SELECT COUNT(DISTINCT c.id) FROM cases c JOIN parties p ON p.case_id=c.id WHERE p.vehicle_type=? AND strftime('%Y-%m',c.created_at)=?", (vt_analysis, ms)).fetchone()[0] or 0
+                vt_analysis_trend.append({'label': ms, 'cnt': c})
+        vt_analysis_type_stats = db.execute(
+            "SELECT c.case_type, COUNT(DISTINCT c.id) as cnt FROM cases c JOIN parties p ON p.case_id=c.id WHERE p.vehicle_type=? AND c.case_type IS NOT NULL AND c.case_type!='' GROUP BY c.case_type ORDER BY cnt DESC", (vt_analysis,)).fetchall()
+        vt_analysis_hour_stats = db.execute(
+            "SELECT CAST(strftime('%H', c.accident_time) AS INTEGER) as hour, COUNT(DISTINCT c.id) as cnt "
+            "FROM cases c JOIN parties p ON p.case_id=c.id "
+            "WHERE p.vehicle_type=? AND c.accident_time IS NOT NULL AND c.accident_time != '' "
+            "GROUP BY hour ORDER BY hour", (vt_analysis,)).fetchall()
+        vt_analysis_loc_stats = db.execute(
+            "SELECT c.accident_location, COUNT(DISTINCT c.id) as cnt "
+            "FROM cases c JOIN parties p ON p.case_id=c.id "
+            "WHERE p.vehicle_type=? AND c.accident_location IS NOT NULL AND c.accident_location != '' "
+            "GROUP BY c.accident_location ORDER BY cnt DESC LIMIT 10", (vt_analysis,)).fetchall()
     # 案发地点前十
     location_stats = db.execute('''
         SELECT accident_location, COUNT(*) as cnt
@@ -204,6 +246,59 @@ def stats():
         LIMIT 10
     ''').fetchall()
 
+    # ====== 环比 / 同比 ======
+    from datetime import timedelta
+
+    # 确定对比期间
+    if start_date and end_date:
+        p_start = datetime.date.fromisoformat(start_date)
+        p_end = datetime.date.fromisoformat(end_date)
+        p_days = (p_end - p_start).days + 1
+        prev_p_end = p_start - timedelta(days=1)
+        prev_p_start = prev_p_end - timedelta(days=p_days - 1)
+        yoy_p_start = p_start.replace(year=p_start.year - 1)
+        yoy_p_end = p_end.replace(year=p_end.year - 1)
+    else:
+        now_dt = datetime.date.today()
+        if dim == "year":
+            p_start = now_dt.replace(month=1, day=1)
+            p_end = now_dt.replace(month=12, day=31)
+            prev_p_start = p_start.replace(year=p_start.year - 1)
+            prev_p_end = p_end.replace(year=p_end.year - 1)
+            yoy_p_start = prev_p_start
+            yoy_p_end = prev_p_end
+        elif dim == "day":
+            p_start = now_dt - timedelta(days=29)
+            p_end = now_dt
+            prev_p_start = p_start - timedelta(days=30)
+            prev_p_end = p_start - timedelta(days=1)
+            yoy_p_start = p_start.replace(year=p_start.year - 1)
+            yoy_p_end = p_end.replace(year=p_end.year - 1)
+        else:
+            p_start = now_dt.replace(day=1)
+            if p_start.month == 12:
+                p_end = p_start.replace(month=12, day=31)
+            else:
+                p_end = p_start.replace(month=p_start.month + 1) - timedelta(days=1)
+            prev_p_end = p_start - timedelta(days=1)
+            if prev_p_end.month == 1 and prev_p_end.year == p_start.year:
+                prev_p_start = prev_p_end.replace(month=1, day=1)
+            else:
+                prev_p_start = prev_p_end.replace(day=1)
+            yoy_p_start = p_start.replace(year=p_start.year - 1)
+            yoy_p_end = p_end.replace(year=p_end.year - 1)
+
+    # 当前期总数 vs 上期 vs 同期
+    total_prev = db.execute("SELECT COUNT(*) as cnt FROM cases WHERE date(created_at) >= ? AND date(created_at) <= ?", (prev_p_start.isoformat(), prev_p_end.isoformat())).fetchone()["cnt"]
+    total_yoy = db.execute("SELECT COUNT(*) as cnt FROM cases WHERE date(created_at) >= ? AND date(created_at) <= ?", (yoy_p_start.isoformat(), yoy_p_end.isoformat())).fetchone()["cnt"]
+    hb_ratio = round((total - total_prev) / total_prev * 100, 1) if total_prev > 0 else 0
+    tb_ratio = round((total - total_yoy) / total_yoy * 100, 1) if total_yoy > 0 else 0
+
+    closed_prev = db.execute("SELECT COUNT(*) as cnt FROM cases WHERE case_status='closed' AND date(created_at) >= ? AND date(created_at) <= ?", (prev_p_start.isoformat(), prev_p_end.isoformat())).fetchone()["cnt"]
+    closed_yoy = db.execute("SELECT COUNT(*) as cnt FROM cases WHERE case_status='closed' AND date(created_at) >= ? AND date(created_at) <= ?", (yoy_p_start.isoformat(), yoy_p_end.isoformat())).fetchone()["cnt"]
+
+    hb_label = f"上期({prev_p_start.isoformat()}~{prev_p_end.isoformat()})"
+    tb_label = f"同期({yoy_p_start.isoformat()}~{yoy_p_end.isoformat()})"
     # ====== 交通方式统计 ======
     vehicle_type_stats = db.execute("""SELECT p.vehicle_type, COUNT(*) as cnt
         FROM parties p
@@ -211,6 +306,15 @@ def stats():
         GROUP BY p.vehicle_type
         ORDER BY cnt DESC""").fetchall()
 
+    selected_vt = request.args.get('q_vehicle_type', '').strip()
+    vt_filtered_total = 0
+    vt_filtered_types = []
+    vt_filtered_statuses = []
+    if selected_vt:
+        row = db.execute("SELECT COUNT(*) as cnt FROM cases c JOIN parties p ON p.case_id=c.id WHERE p.vehicle_type=?", (selected_vt,)).fetchone()
+        vt_filtered_total = row['cnt'] if row else 0
+        vt_filtered_types = db.execute("SELECT c.case_type, COUNT(*) as cnt FROM cases c JOIN parties p ON p.case_id=c.id WHERE p.vehicle_type=? GROUP BY c.case_type ORDER BY cnt DESC", (selected_vt,)).fetchall()
+        vt_filtered_statuses = db.execute("SELECT c.case_status, COUNT(*) as cnt FROM cases c JOIN parties p ON p.case_id=c.id WHERE p.vehicle_type=? GROUP BY c.case_status", (selected_vt,)).fetchall()
     stats = {
         'total': total,
         'closed': closed,
@@ -223,17 +327,142 @@ def stats():
         'officer_stats': officer_stats,
         'video_officer_stats': video_officer_stats,
         'location_stats': [{'location': r['accident_location'], 'cnt': r['cnt']} for r in location_stats],
-        'ebike_total': ebike_total,
-        'ebike_closed': ebike_closed,
-        'ebike_assigned': ebike_assigned,
-        'ebike_rate': ebike_rate,
-        'ebike_proportion': ebike_proportion,
-        'ebike_trend': ebike_trend,
-        'ebike_type_stats': [{'type': r['case_type'], 'cnt': r['cnt']} for r in ebike_type_stats],
+        'vt_analysis': vt_analysis,
+        'vt_analysis_total': vt_analysis_total,
+        'vt_analysis_closed': vt_analysis_closed,
+        'vt_analysis_assigned': vt_analysis_assigned,
+        'vt_analysis_rate': vt_analysis_rate,
+        'vt_analysis_proportion': vt_analysis_proportion,
+        'vt_analysis_trend': vt_analysis_trend,
+        'vt_analysis_type_stats': [{'type': r['case_type'], 'cnt': r['cnt']} for r in vt_analysis_type_stats],
+        'vt_analysis_hour_stats': [{'hour': r['hour'], 'cnt': r['cnt']} for r in vt_analysis_hour_stats],
+        'vt_analysis_loc_stats': [{'location': r['accident_location'], 'cnt': r['cnt']} for r in vt_analysis_loc_stats],
         'vehicle_type_stats': [{'type': r['vehicle_type'], 'cnt': r['cnt']} for r in vehicle_type_stats],
+        'selected_vt': selected_vt,
+        'vt_filtered_total': vt_filtered_total,
+        'vt_filtered_types': [{'type': r['case_type'], 'cnt': r['cnt']} for r in vt_filtered_types],
+        'vt_filtered_statuses': [{'status': r['case_status'], 'cnt': r['cnt']} for r in vt_filtered_statuses],
+        'hb_ratio': hb_ratio,
+        'tb_ratio': tb_ratio,
+        'total_prev': total_prev,
+        'total_yoy': total_yoy,
+        'closed_prev': closed_prev,
+        'closed_yoy': closed_yoy,
+        'hb_label': hb_label,
+        'tb_label': tb_label,
     }
 
-    return render_template('stats.html', stats=stats, dim=dim)
+    return render_template('stats.html', stats=stats, dim=dim, start_date=start_date, end_date=end_date)
+
+
+
+@bp.route('/analysis/export')
+def analysis_export():
+    """统计分析报告导出"""
+    if not session.get('logged_in'):
+        return redirect(url_for('index'))
+    if not require_role(('officer', 'reviewer', 'admin', 'statistician')):
+        return redirect(url_for('index'))
+
+    db = get_db()
+    start_date = request.args.get("start_date", "")
+    end_date = request.args.get("end_date", "")
+    dim = request.args.get('dim', 'month')
+
+    date_where = ""
+    date_params = []
+    if start_date and end_date:
+        date_where = " AND date(created_at) >= ? AND date(created_at) <= ?"
+        date_params = [start_date, end_date]
+
+    total = db.execute('SELECT COUNT(*) as cnt FROM cases WHERE 1=1' + date_where, date_params).fetchone()['cnt']
+    type_stats = db.execute('SELECT case_type, COUNT(*) as cnt FROM cases WHERE 1=1' + date_where + ' GROUP BY case_type ORDER BY cnt DESC', date_params).fetchall()
+    status_stats = db.execute('SELECT case_status, COUNT(*) as cnt FROM cases WHERE 1=1' + date_where + ' GROUP BY case_status', date_params).fetchall()
+
+    closed = 0
+    for s in status_stats:
+        if s['case_status'] == 'closed':
+            closed = s['cnt']
+            break
+    resolution_rate = round(closed / total * 100, 1) if total > 0 else 0
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
+    from io import BytesIO
+    import datetime
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "统计报告"
+
+    ws.cell(row=1, column=1, value="江汉区交通大队案件统计分析报告").font = Font(bold=True, size=14)
+    ws.merge_cells('A1:F1')
+    period = f"{start_date or '全部'} ~ {end_date or '全部'}"
+    ws.cell(row=2, column=1, value=f"统计时间: {period}").font = Font(size=10, color='666666')
+    ws.merge_cells('A2:F2')
+
+    headers = ["指标", "数值"]
+    row = 4
+    ws.cell(row=row, column=1, value="核心指标").font = Font(bold=True, size=12)
+    row += 1
+    for col, h in enumerate(headers, 1):
+        cell = ws.cell(row=row, column=col, value=h)
+        cell.font = Font(bold=True, color='FFFFFF')
+        cell.fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+    row += 1
+    for name, val in [("案件总数", total), ("已结案", closed), ("结案率", f"{resolution_rate}%")]:
+        ws.cell(row=row, column=1, value=name)
+        ws.cell(row=row, column=2, value=val)
+        row += 1
+
+    row += 1
+    ws.cell(row=row, column=1, value="案件类型分布").font = Font(bold=True, size=12)
+    row += 1
+    type_map = {'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒驾车'}
+    for col, h in enumerate(["类型", "数量", "占比"], 1):
+        cell = ws.cell(row=row, column=col, value=h)
+        cell.font = Font(bold=True, color='FFFFFF')
+        cell.fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+    row += 1
+    total_safe = total if total > 0 else 1
+    for s in type_stats:
+        t = type_map.get(s['case_type'], s['case_type'])
+        ws.cell(row=row, column=1, value=t)
+        ws.cell(row=row, column=2, value=s['cnt'])
+        ws.cell(row=row, column=3, value=f"{round(s['cnt']/total_safe*100,1)}%")
+        row += 1
+
+    row += 1
+    ws.cell(row=row, column=1, value="案件状态分布").font = Font(bold=True, size=12)
+    row += 1
+    status_map = {'pending':'待处理','under_investigation':'调查中','in_mediation':'调解中','assigned':'已定责','closed':'已结案'}
+    for col, h in enumerate(["状态", "数量", "占比"], 1):
+        cell = ws.cell(row=row, column=col, value=h)
+        cell.font = Font(bold=True, color='FFFFFF')
+        cell.fill = PatternFill(start_color='4472C4', end_color='4472C4', fill_type='solid')
+    row += 1
+    for s in status_stats:
+        t = status_map.get(s['case_status'], s['case_status'])
+        ws.cell(row=row, column=1, value=t)
+        ws.cell(row=row, column=2, value=s['cnt'])
+        ws.cell(row=row, column=3, value=f"{round(s['cnt']/total_safe*100,1)}%")
+        row += 1
+
+    ws.column_dimensions['A'].width = 20
+    ws.column_dimensions['B'].width = 15
+    ws.column_dimensions['C'].width = 15
+
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    today_str = datetime.date.today().isoformat()
+    return send_file(
+        output,
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        as_attachment=True,
+        download_name=f"统计分析报告_{today_str}.xlsx"
+    )
 
 @bp.route('/group_stats')
 def group_stats():

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}案件查询 - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
 <h4 class="mb-4">🔍 案件查询</h4>
@@ -82,7 +82,23 @@
             <option value="drunk_driving" {% if filters.type=='drunk_driving' %}selected{% endif %}>饮酒驾车</option>
           </select>
         </div>
-        <div class="col-lg-3 col-md-6 col-12 d-flex align-items-end">
+                <div class="col-lg-3 col-md-6 col-12">
+          <label class="form-label">交通方式</label>
+          <select name="q_vehicle_type" class="form-select">
+            <option value="">全部</option>
+            <option value="电动自行车" {% if filters.vehicle_type=='电动自行车' %}selected{% endif %}>电动自行车</option>
+            <option value="自行车" {% if filters.vehicle_type=='自行车' %}selected{% endif %}>自行车</option>
+            <option value="共享单车" {% if filters.vehicle_type=='共享单车' %}selected{% endif %}>共享单车</option>
+            <option value="步行" {% if filters.vehicle_type=='步行' %}selected{% endif %}>步行</option>
+            <option value="驾驶小型客车" {% if filters.vehicle_type=='驾驶小型客车' %}selected{% endif %}>小型客车</option>
+            <option value="驾驶大型客车" {% if filters.vehicle_type=='驾驶大型客车' %}selected{% endif %}>大型客车</option>
+            <option value="驾驶轻型货车" {% if filters.vehicle_type=='驾驶轻型货车' %}selected{% endif %}>轻型货车</option>
+            <option value="驾驶中型货车" {% if filters.vehicle_type=='驾驶中型货车' %}selected{% endif %}>中型货车</option>
+            <option value="驾驶重型货车" {% if filters.vehicle_type=='驾驶重型货车' %}selected{% endif %}>重型货车</option>
+            <option value="驾驶普通摩托" {% if filters.vehicle_type=='驾驶普通摩托' %}selected{% endif %}>普通摩托</option>
+          </select>
+        </div>
+<div class="col-lg-3 col-md-6 col-12 d-flex align-items-end">
           <button type="submit" class="btn btn-primary w-100 mb-2">🔍 查询</button>
         </div>
         <div class="col-lg-3 col-md-6 col-12 d-flex align-items-end">
@@ -98,6 +114,7 @@
 <div class="card border-0 shadow-sm">
   <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
     <span>查询结果：共 <span class="text-primary fw-bold">{{ cases|length }}</span> 条记录</span>
+    <a href="{{ url_for('case.search_export', q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_vehicle_type=filters.vehicle_type, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}" class="btn btn-sm btn-success">📥 导出Excel</a>
   </div>
   <div class="card-body p-0">
     {% if cases %}
@@ -166,19 +183,19 @@
     <nav aria-label="案件分页">
       <ul class="pagination justify-content-center">
         <li class="page-item {% if page <= 1 %}disabled{% endif %}">
-          <a class="page-link" href="{{ url_for('case.search_case', page=page-1, q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}">上一页</a>
+          <a class="page-link" href="{{ url_for('case.search_case', page=page-1, q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_vehicle_type=filters.vehicle_type, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}">上一页</a>
         </li>
         {% for p in range(1, total_pages+1) %}
           {% if p == 1 or p == total_pages or (p >= page-2 and p <= page+2) %}
         <li class="page-item {% if p == page %}active{% endif %}">
-          <a class="page-link" href="{{ url_for('case.search_case', page=p, q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}">{{ p }}</a>
+          <a class="page-link" href="{{ url_for('case.search_case', page=p, q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_vehicle_type=filters.vehicle_type, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}">{{ p }}</a>
         </li>
           {% elif p == page-3 or p == page+3 %}
         <li class="page-item disabled"><span class="page-link">…</span></li>
           {% endif %}
         {% endfor %}
         <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
-          <a class="page-link" href="{{ url_for('case.search_case', page=page+1, q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}">下一页</a>
+          <a class="page-link" href="{{ url_for('case.search_case', page=page+1, q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_vehicle_type=filters.vehicle_type, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}">下一页</a>
         </li>
       </ul>
     </nav>

@@ -1,0 +1,274 @@
+﻿{% extends "base.html" %}
+{% block title %}案件追踪 - 江汉区交通大队案件管理系统{% endblock %}
+{% block content %}
+<style>
+    .stat-card { background: #fff; border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .stat-card .label { font-size: 13px; color: #888; margin-bottom: 6px; }
+    .stat-card .number { font-size: 28px; font-weight: 700; color: #1a3a5c; }
+    .stat-card .sub { font-size: 12px; color: #999; margin-top: 4px; }
+    .stat-card.highlight .number { color: #e67e22; }
+    .badge-team { background: #e6f0ff; color: #4a9eff; }
+    .badge-person { background: #e6f7e6; color: #52c41a; }
+    .badge-dispatcher { background: #fff3e6; color: #e67e22; }
+    .badge-pending { background: #fff1f0; color: #cf1322; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+    .case-id-link { color: #4a9eff; cursor: pointer; font-weight: 600; }
+    .case-id-link:hover { text-decoration: underline; }
+    .timeline { position: relative; padding-left: 32px; }
+    .timeline::before { content: ''; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 2px; background: #e8e8e8; }
+    .timeline-item { position: relative; padding-bottom: 24px; }
+    .timeline-item:last-child { padding-bottom: 0; }
+    .timeline-dot { position: absolute; left: -32px; top: 4px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+    .timeline-dot.assign { border-color: #4a9eff; background: #e6f0ff; color: #4a9eff; }
+    .timeline-dot.transfer { border-color: #52c41a; background: #e6f7e6; color: #52c41a; }
+    .timeline-dot.return { border-color: #e67e22; background: #fff3e6; color: #e67e22; }
+    .timeline-dot.current { border-color: #4a9eff; background: #4a9eff; color: #fff; box-shadow: 0 0 0 4px rgba(74,158,255,0.2); }
+    .timeline-content { background: #f8f9fb; border-radius: 8px; padding: 12px 16px; }
+    .current-flag { display: inline-block; padding: 2px 8px; border-radius: 4px; background: #e6f7e6; color: #52c41a; font-size: 11px; font-weight: 600; margin-left: 8px; }
+    .tl-arrow { color: #bbb; margin: 0 4px; }
+    .info-bar { background: #fffbe6; border: 1px solid #ffe58f; border-radius: 8px; padding: 12px 16px; font-size: 13px; color: #8c6e00; display: flex; align-items: center; gap: 8px; }
+</style>
+
+<h4 class="mb-3">📍 调度分派追踪</h4>
+
+<div class="info-bar mb-3">
+    <span>🟢</span>
+    <span>仅显示已由调度员分派至<strong>办案组</strong>的案件，点击案件编号可查看<strong>完整流转轨迹</strong>。</span>
+</div>
+
+<!-- 统计卡片 -->
+<div class="row g-3 mb-4" id="statsRow">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="label">已分配案件总数</div>
+            <div class="number" id="statTotal">-</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card highlight">
+            <div class="label">个人持有（流转中）</div>
+            <div class="number" id="statPersonal">-</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="label">团队持有（待分派）</div>
+            <div class="number" id="statTeam">-</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="label">待分配 / 退回</div>
+            <div class="number" id="statPending">-</div>
+        </div>
+    </div>
+</div>
+
+<!-- 筛选工具栏 -->
+<div class="row g-2 mb-3">
+    <div class="col-auto">
+        <select class="form-select form-select-sm" id="teamFilter" onchange="loadCases()">
+            <option value="">全部办案组</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <select class="form-select form-select-sm" id="holderFilter" onchange="filterLocal()">
+            <option value="">全部持有人类型</option>
+            <option value="个人">个人持有</option>
+            <option value="团队">团队持有</option>
+            <option value="待分配">待分配</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <input type="text" class="form-control form-control-sm" id="searchInput" placeholder="搜索案号..." oninput="filterLocal()">
+    </div>
+</div>
+
+<!-- 案件列表 -->
+<div class="table-responsive bg-white rounded shadow-sm">
+    <table class="table table-hover mb-0" id="caseTable">
+        <thead class="table-light">
+            <tr>
+                <th>案件编号</th>
+                <th>发生时间</th>
+                <th>发生地点</th>
+                <th>归属团队</th>
+                <th>当前持有人</th>
+                <th>持有人类型</th>
+                <th>最近操作人</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="caseTableBody">
+            <tr><td colspan="8" class="text-center text-muted py-4">加载中...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- 流转轨迹弹窗 -->
+<div class="modal fade" id="trajectoryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">流转轨迹</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3 small text-muted" id="modalMeta"></div>
+                <div class="timeline" id="timelineContainer">
+                    <div class="text-center text-muted py-3">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allCases = [];
+
+async function loadTeams() {
+    try {
+        const res = await fetch('/api/tracking/teams');
+        const teams = await res.json();
+        const sel = document.getElementById('teamFilter');
+        teams.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t;
+            opt.textContent = t;
+            sel.appendChild(opt);
+        });
+    } catch(e) {}
+}
+
+async function loadCases() {
+    const team = document.getElementById('teamFilter').value;
+    const params = new URLSearchParams();
+    if (team) params.set('team', team);
+    
+    const tbody = document.getElementById('caseTableBody');
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">加载中...</td></tr>';
+    
+    try {
+        const res = await fetch('/api/tracking/cases?' + params.toString());
+        allCases = await res.json();
+        renderStats(allCases);
+        filterLocal();
+    } catch(e) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">加载失败</td></tr>';
+    }
+}
+
+function filterLocal() {
+    const holderType = document.getElementById('holderFilter').value;
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    
+    let filtered = allCases;
+    if (holderType) {
+        filtered = filtered.filter(c => c.holder_type === holderType);
+    }
+    if (search) {
+        filtered = filtered.filter(c => c.case_number.toLowerCase().includes(search));
+    }
+    renderTable(filtered);
+}
+
+function renderStats(data) {
+    let total = data.length;
+    let personal = data.filter(c => c.holder_type === '\u4e2a\u4eba').length;
+    let team = data.filter(c => c.holder_type === '\u56e2\u961f').length;
+    let pending = data.filter(c => c.holder_type === '\u5f85\u5206\u914d' || c.holder_type === '\u672a\u5206\u914d').length;
+    
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statPersonal').textContent = personal;
+    document.getElementById('statTeam').textContent = team;
+    document.getElementById('statPending').textContent = pending;
+}
+
+function renderTable(data) {
+    var tbody = document.getElementById("caseTableBody");
+    if (data.length === 0) { tbody.innerHTML = "<tr><td colspan=8>没有符合条件的案件</td></tr>"; return; }
+    var html = "";
+    for (var i = 0; i < data.length; i++) {
+        var c = data[i];
+        var cls = "badge ";
+        if (c.holder_type === "个人") cls += "badge-person";
+        else if (c.holder_type === "团队") cls += "badge-team";
+        else if (c.holder_type === "待分配" || c.holder_type === "未分配") cls += "badge-pending";
+        else cls += "badge-secondary";
+        var dsp = c.assigned_team ? "[" + c.assigned_team + "]" : "-";
+    html += "<tr>";
+    html += '<td><a class="case-id-link" href="#" onclick="showTrajectory(' + c.id + ')">' + c.case_number + '</a></td>';
+        html += "<td>" + (c.accident_time || "-") + "</td>";
+        html += "<td>" + (c.accident_location || "-") + "</td>";
+        html += "<td>" + dsp + "</td>";
+        html += "<td>" + (c.holder || "-") + "</td>";
+    html += '<td><span class=\"' + cls + '\">' + c.holder_type + '</span></td>';
+    html += "<td>" + (c.last_operator || "-") + "</td>";
+    html += '<td><button class="btn btn-sm btn-outline-primary" onclick="showTrajectory(' + c.id + ')">\u67e5\u770b</button></td>';
+    html += "</tr>";
+    }
+    tbody.innerHTML = html;
+}
+
+async function showTrajectory(caseId) {
+    try {
+        const res = await fetch('/api/tracking/' + caseId + '/trajectory');
+        const data = await res.json();
+        
+        document.getElementById('modalTitle').textContent = '\u8f6c\u6d41\u8f68\u8ff9 - ' + data.case_number;
+        document.getElementById('modalMeta').textContent = '\u5f53\u524d\u6301\u6709\u4eba\uff1a' + data.current_holder;
+        
+        const container = document.getElementById('timelineContainer');
+        
+        if (data.trajectory.length === 0) {
+            container.innerHTML = '<div class="text-center text-muted py-3">\u6682\u65e0\u8f6c\u6d41\u8bb0\u5f55</div>';
+        } else {
+            const typeMap = {
+                'assign': { label: '\u5206\u914d', dot: 'assign', icon: '📋' },
+                'transfer': { label: '\u7ec4\u5185\u6d41\u8f6c', dot: 'transfer', icon: '🔄' },
+                'return': { label: '\u9000\u56de', dot: 'return', icon: '↩️' },
+            };
+            
+            container.innerHTML = data.trajectory.map((t, idx) => {
+                const info = typeMap[t.transfer_type] || { label: t.transfer_type, dot: 'transfer', icon: '➡️' };
+                const isLast = idx === data.trajectory.length - 1;
+                const dotClass = isLast ? 'current' : info.dot;
+                const fromTo = t.from_holder
+                    ? t.from_holder + ' <span class="tl-arrow">\u2192</span> ' + t.to_holder
+                    : '<strong>' + t.to_holder + '</strong>';
+                const currentTag = isLast ? '<span class="current-flag">\u5f53\u524d</span>' : '';
+                
+                                return '<div class="timeline-item">' +
+                    '<div class="timeline-dot ' + dotClass + '">' + info.icon + '</div>' +
+                    '<div class="timeline-content">' +
+                        '<div class="d-flex align-items-center gap-2 mb-1">' +
+                            '<strong style="font-size:13px;">' + info.icon + ' ' + info.label + '</strong>' +
+                            currentTag +
+                        '</div>' +
+                        '<div style="font-size:13px;color:#555;">' + fromTo + '</div>' +
+                        (t.remark ? '<div style="font-size:12px;color:#888;margin-top:2px;">\u5907\u6ce8\uff1a' + t.remark + '</div>' : '') +
+                        '<div style="font-size:12px;color:#999;margin-top:4px;">' +
+                            '\u23f1 ' + t.created_at + ' \u3000\u64cd\u4f5c\u4eba\uff1a' + (t.operator_name || '-') +
+                        '</div>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+        
+        const modal = new bootstrap.Modal(document.getElementById('trajectoryModal'));
+        modal.show();
+    } catch(e) {
+        alert('\u52a0\u8f7d\u5931\u8d25\uff1a' + e.message);
+    }
+}
+
+// \u521d\u59cb\u5316\u52a0\u8f7d
+function initTracking() {
+    loadTeams();
+    loadCases();
+}
+if (document.readyState === 'complete' || document.readyState === 'interactive') { initTracking(); } else { document.addEventListener('DOMContentLoaded', initTracking); }
+</script>
+{% endblock %}

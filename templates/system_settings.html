@@ -49,6 +49,38 @@
   </div>
 </div>
 
+<div class="card mb-3 border-info">
+  <div class="card-header bg-info bg-opacity-10 fw-bold">🔑 系统授权</div>
+  <div class="card-body">
+    <div class="row g-2">
+      <div class="col-md-3 col-6">
+        <div class="text-muted small">授权状态</div>
+        <div class="fw-bold">
+          {% if license_status.is_expired %}
+          <span class="text-danger">已过期</span>
+          {% elif license_status.expires_today %}
+          <span class="text-warning">今日到期</span>
+          {% else %}
+          <span class="text-success">有效</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="text-muted small">开始日期</div>
+        <div class="fw-bold">{{ license_status.started_at }}</div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="text-muted small">到期日期</div>
+        <div class="fw-bold">{{ license_status.expires_at }}</div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="text-muted small">剩余天数</div>
+        <div class="fw-bold {% if license_status.remaining_days < 30 %}text-danger{% elif license_status.remaining_days < 90 %}text-warning{% endif %}">{{ license_status.remaining_days }} 天</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="row g-3">
 
   <!-- 左侧 -->

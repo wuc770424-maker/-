@@ -73,10 +73,10 @@
 {% endif %}
 
 <a href="{{ url_for('case.search_case') }}" class="nav-link {% if request.endpoint == 'search_case' %}active{% endif %}">🔍 案件查询</a>
-{% if session.get('role') not in ('command',) and not session.get('unit', '').startswith('办案') %}
-<a href="{{ url_for('case.case_archive') }}" class="nav-link {% if request.endpoint == 'case_archive' %}active{% endif %}"> 来队备案</a>
+{% if session.get('role') not in ('command', 'statistician') and not session.get('unit', '').startswith('办案') %}
+<a href="{{ url_for('case.case_archive') }}" class="nav-link {% if request.endpoint == 'case_archive' %}active{% endif %}">📂 来队备案</a>
 {% endif %}
-{% if session.get('role') not in ('command',) %}
+{% if session.get('role') not in ('command', 'statistician') %}
 <a href="{{ url_for('case.closed_case_review') }}" class="nav-link {% if request.endpoint == 'closed_case_review' %}active{% endif %}"> 📋 已结案审核
   {% if closed_review_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ closed_review_count }}</span>{% endif %}
 </a>
@@ -165,3 +165,7 @@
 {% block scripts %}{% endblock %}
 </body>
 </html>
+{% if session.get("role") in ("dispatcher", "admin") %}
+<a href="{{ url_for("tracking.tracking_dashboard") }}" class="nav-link {% if request.endpoint == "tracking.tracking_dashboard" %}active{% endif %}">📍 案件追踪</a>
+{% endif %}
+
