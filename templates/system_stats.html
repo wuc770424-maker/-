@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}系统统计分析 - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/chart.js/chart.umd.min.4.7.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chartjs-plugin-datalabels/plugin-datalabels.min.js') }}"></script>
 <script>
   Chart.register(ChartDataLabels);
 </script>
