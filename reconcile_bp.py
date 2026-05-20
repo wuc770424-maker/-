@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request
+﻿from flask import Blueprint, render_template, request
 from db import get_db
 from datetime import datetime, timedelta
 
@@ -80,13 +80,13 @@ def reconcile_index():
 
         # ① 接警数：指挥平台接收的接警单
         cmd_recv = db.execute(
-            "SELECT COUNT(*) as cnt FROM incidents WHERE source='command' AND received_at >= ? AND received_at <= ?",
+            "SELECT COUNT(*) as cnt FROM incidents WHERE source='command' AND assigned_unit LIKE '\u529e\u6848%' AND received_at >= ? AND received_at <= ?",
             (fmt_start, fmt_end)
         ).fetchone()['cnt']
 
         # ② 派警数：已派发的接警单（dispatched_to IS NOT NULL）
         cmd_dispatched = db.execute(
-            "SELECT COUNT(*) as cnt FROM incidents WHERE source='command' AND dispatched_to IS NOT NULL AND received_at >= ? AND received_at <= ?",
+            "SELECT COUNT(*) as cnt FROM incidents WHERE source='command' AND assigned_unit LIKE '\u529e\u6848%' AND dispatched_to IS NOT NULL AND received_at >= ? AND received_at <= ?",
             (fmt_start, fmt_end)
         ).fetchone()['cnt']
 
@@ -95,7 +95,7 @@ def reconcile_index():
             """SELECT COUNT(DISTINCT i.id) as cnt
                  FROM incidents i
                  JOIN cases c ON c.incident_id = i.id
-                WHERE i.source='command' AND i.received_at >= ? AND i.received_at <= ?""",
+                WHERE i.source='command' AND assigned_unit LIKE '\u529e\u6848%' AND i.received_at >= ? AND i.received_at <= ?""",
             (fmt_start, fmt_end)
         ).fetchone()
         cmd_built = cmd_built_row['cnt'] if cmd_built_row else 0
@@ -105,7 +105,7 @@ def reconcile_index():
             """SELECT COUNT(DISTINCT i.id) as cnt
                  FROM incidents i
                  JOIN cases c ON c.incident_id = i.id
-                WHERE i.source='command' AND c.case_status='closed'
+                WHERE i.source='command' AND assigned_unit LIKE '\u529e\u6848%' AND c.case_status='closed'
                   AND i.received_at >= ? AND i.received_at <= ?""",
             (fmt_start, fmt_end)
         ).fetchone()
@@ -118,7 +118,7 @@ def reconcile_index():
         cmd_pending_rows = db.execute(
             """SELECT i.* FROM incidents i
                  LEFT JOIN cases c ON c.incident_id = i.id
-                WHERE i.source='command' AND i.received_at >= ? AND i.received_at <= ?
+                WHERE i.source='command' AND i.assigned_unit LIKE '办案%' AND i.received_at >= ? AND i.received_at <= ?
                   AND c.id IS NULL
                 ORDER BY i.received_at DESC""",
             (fmt_start, fmt_end)
@@ -173,3 +173,4 @@ def reconcile_index():
 
     db.close()
     return render_template('reconcile.html', rows=rows, dim=dim)
+
