@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}警情对账 - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
 <h4>⚖️ 警情总量对账</h4>
@@ -203,7 +203,7 @@
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header bg-danger text-white">
-        <h6 class="modal-title">⚠️ 指挥平台未建案接警单 — {{ row.period }}</h6>
+        <h6 class="modal-title">⚠️ 案件派发与建案差异表 — {{ row.period }}</h6>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
@@ -217,7 +217,7 @@
             <th style="width:8%">类型</th>
             <th style="width:8%">当前状态</th>
             <th style="width:10%">办案人员</th>
-            <th style="width:8%">原因</th>
+            <th style="width:14%">分析</th>
             <th style="width:10%">派单时长</th>
             <th style="width:8%">操作</th>
           </tr></thead>
@@ -247,12 +247,23 @@
                 {% else %}<span class="badge bg-light text-dark">{{ inc.status }}</span>
                 {% endif %}
               </td>
-              <td>{{ inc.dispatched_group or inc.creator_name or '-' }}</td>
+              <td>{% if inc.status in ('dispatched','accepted','case_created') %}{{ inc.dispatched_group_name or '-' }}{% else %}<span class="text-muted">未派发</span>{% endif %}</td>
               <td>
-                {% if inc.status == 'pending' or inc.status == 'unit_assigned' %}<span class="badge bg-warning text-dark">未派单</span>
-                {% elif inc.status == 'dispatched' %}<span class="badge bg-info">未接单</span>
-                {% elif inc.status in ('accepted', 'case_created') %}<span class="badge bg-danger">未建档</span>
-                {% else %}-{% endif %}
+                {% if inc.status == 'pending' or inc.status == 'unit_assigned' %}
+                  <span class="badge bg-warning text-dark">未派发</span>
+                  <div class="small text-muted mt-1">尚未派给任何办案组</div>
+                {% elif inc.status == 'dispatched' %}
+                  <span class="badge bg-info">已派发未接单</span>
+                  <div class="small text-muted mt-1">已派给 <strong>{{ inc.dispatched_group_name or '未知' }}</strong>（办案组：{% if inc.status in ('dispatched','accepted','case_created') %}{{ inc.dispatched_group_name or '-' }}{% else %}未派发{% endif %}），尚未接单</div>
+                {% elif inc.status in ('accepted', 'case_created') %}
+                  <span class="badge bg-danger">已接单未建案</span>
+                  <div class="small text-muted mt-1">{{ inc.dispatched_group_name or '办案组' }}（办案组：{% if inc.status in ('dispatched','accepted','case_created') %}{{ inc.dispatched_group_name or '-' }}{% else %}未派发{% endif %}）已接单，但尚未创建案件</div>
+                {% elif inc.status == 'returned' %}
+                  <span class="badge bg-danger">已退回</span>
+                  <div class="small text-muted mt-1">由 <strong>{{ inc.dispatched_group_name or '办案组' }}</strong>（办案组：{% if inc.status in ('dispatched','accepted','case_created') %}{{ inc.dispatched_group_name or '-' }}{% else %}未派发{% endif %}）退回，需重新处理</div>
+                {% else %}
+                  <span class="badge bg-secondary">{{ inc.status }}</span>
+                {% endif %}
               </td>
               <td>
                 {% if inc.dispatch_duration is not none %}
@@ -295,3 +306,4 @@
   </ul>
 </div>
 {% endblock %}
+

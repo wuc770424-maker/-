@@ -41,6 +41,12 @@
     </a>
   </li>
   <li class="nav-item">
+    <a class="nav-link {{ 'active' if status_filter == 'outgoing' else '' }}"
+       href="{{ url_for('incident.my_dispatches', status='outgoing') }}">
+      📤 已派单 <span class="badge bg-warning text-dark">{{ status_counts.outgoing }}</span>
+    </a>
+  </li>
+  <li class="nav-item">
     <a class="nav-link {{ 'active' if status_filter == 'dispatched' else '' }}"
        href="{{ url_for('incident.my_dispatches', status='dispatched') }}">
       📤 已接单/已建案 <span class="badge bg-info">{{ status_counts.dispatched }}</span>
@@ -61,7 +67,7 @@
   <li class="nav-item">
     <a class="nav-link {{ 'active' if status_filter == 'all' else '' }}"
        href="{{ url_for('incident.my_dispatches', status='all') }}">
-      📋 全部 <span class="badge bg-secondary">{{ status_counts.pending + status_counts.dispatched + status_counts.processing + status_counts.done }}</span>
+      📋 全部 <span class="badge bg-secondary">{{ status_counts.pending + status_counts.outgoing + status_counts.dispatched + status_counts.processing + status_counts.done }}</span>
     </a>
   </li>
 </ul>
@@ -70,7 +76,12 @@
 <!-- 状态说明 -->
 {% if status_filter == 'pending' and is_dispatcher %}
 <div class="alert alert-warning mt-2" role="alert">
-  <i class="text-warning">●</i> 以下是指挥中心派发给本单位的案件（含未接单的派发），请关注处理进度
+  <i class="text-warning">●</i> 指挥中心已派发到本单位的案件，请尽快派给办案组
+</div>
+{% elif status_filter == 'outgoing' and is_dispatcher %}
+<div class="alert alert-warning mt-2" role="alert">
+  <strong>📤 已派单</strong> - 已派给办案组，尚未接单，请联系处理
+  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
 </div>
 {% elif status_filter == 'dispatched' and is_dispatcher %}
 <div class="alert alert-info mt-2" role="alert">
@@ -111,7 +122,7 @@
       <th>接警时间</th>
       <th>地点</th>
       <th>类型</th>
-      <th>办案组</th>
+      <th>办案人员</th>
       {% if not is_dispatcher %}
       <th>办案民警</th>
       {% endif %}
@@ -136,7 +147,7 @@
       {% set type_labels = {'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'酒驾','ebike':'电动车','rear_end':'追尾事故','scrape':'刮擦事故','multi_vehicle':'多车碰撞'} %}
       {{ type_labels.get(inc.incident_type, inc.incident_type) }}
     </td>
-    <td>{{ inc.dispatched_group_name.strip() if inc.dispatched_group_name else (inc.assigned_unit or '--') }}</td>
+    <td>{{ inc.dispatched_to_name or (inc.dispatched_group_name.strip() if inc.dispatched_group_name else (inc.assigned_unit or '--')) }}</td>
     {% if not is_dispatcher %}
     <td>{{ inc.dispatched_to_name or '-' }}</td>
     {% endif %}

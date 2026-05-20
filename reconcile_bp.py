@@ -80,13 +80,13 @@ def reconcile_index():
 
         # ① 接警数：指挥平台接收的接警单
         cmd_recv = db.execute(
-            "SELECT COUNT(*) as cnt FROM incidents WHERE source='command' AND assigned_unit LIKE '\u529e\u6848%' AND received_at >= ? AND received_at <= ?",
+            "SELECT COUNT(*) as cnt FROM incidents WHERE source='command' AND assigned_unit LIKE '\u4e8b\u6545\u961f%' AND received_at >= ? AND received_at <= ?",
             (fmt_start, fmt_end)
         ).fetchone()['cnt']
 
         # ② 派警数：已派发的接警单（dispatched_to IS NOT NULL）
         cmd_dispatched = db.execute(
-            "SELECT COUNT(*) as cnt FROM incidents WHERE source='command' AND assigned_unit LIKE '\u529e\u6848%' AND dispatched_to IS NOT NULL AND received_at >= ? AND received_at <= ?",
+            "SELECT COUNT(*) as cnt FROM incidents WHERE source='command' AND assigned_unit LIKE '\u4e8b\u6545\u961f%' AND dispatched_to IS NOT NULL AND received_at >= ? AND received_at <= ?",
             (fmt_start, fmt_end)
         ).fetchone()['cnt']
 
@@ -95,7 +95,7 @@ def reconcile_index():
             """SELECT COUNT(DISTINCT i.id) as cnt
                  FROM incidents i
                  JOIN cases c ON c.incident_id = i.id
-                WHERE i.source='command' AND assigned_unit LIKE '\u529e\u6848%' AND i.received_at >= ? AND i.received_at <= ?""",
+                WHERE i.source='command' AND assigned_unit LIKE '\u4e8b\u6545\u961f%' AND i.received_at >= ? AND i.received_at <= ?""",
             (fmt_start, fmt_end)
         ).fetchone()
         cmd_built = cmd_built_row['cnt'] if cmd_built_row else 0
@@ -105,7 +105,7 @@ def reconcile_index():
             """SELECT COUNT(DISTINCT i.id) as cnt
                  FROM incidents i
                  JOIN cases c ON c.incident_id = i.id
-                WHERE i.source='command' AND assigned_unit LIKE '\u529e\u6848%' AND c.case_status='closed'
+                WHERE i.source='command' AND assigned_unit LIKE '\u4e8b\u6545\u961f%' AND c.case_status='closed'
                   AND i.received_at >= ? AND i.received_at <= ?""",
             (fmt_start, fmt_end)
         ).fetchone()
@@ -116,9 +116,11 @@ def reconcile_index():
 
         # 未建案接警单详情
         cmd_pending_rows = db.execute(
-            """SELECT i.* FROM incidents i
+            """SELECT i.*, u.unit as dispatched_group_name
+                 FROM incidents i
                  LEFT JOIN cases c ON c.incident_id = i.id
-                WHERE i.source='command' AND i.assigned_unit LIKE '办案%' AND i.received_at >= ? AND i.received_at <= ?
+                 LEFT JOIN users u ON i.dispatched_to = u.id
+                WHERE i.source='command' AND i.assigned_unit LIKE '事故队%' AND i.received_at >= ? AND i.received_at <= ?
                   AND c.id IS NULL
                 ORDER BY i.received_at DESC""",
             (fmt_start, fmt_end)
@@ -132,7 +134,7 @@ def reconcile_index():
             JOIN users u ON il.operator_id = u.id
             WHERE u.role = 'dispatcher'
               AND il.action IN ('派发', '改派民警', '转派')
-              AND il.created_at >= ? AND il.created_at <= ?
+              AND REPLACE(il.created_at, 'T', ' ') >= REPLACE(?, 'T', ' ') AND REPLACE(il.created_at, 'T', ' ') <= REPLACE(?, 'T', ' ')
             GROUP BY u.username
             ORDER BY cnt DESC
         """, (fmt_start, fmt_end)).fetchall()

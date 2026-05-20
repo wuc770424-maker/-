@@ -861,6 +861,12 @@ def reassign_incident(iid):
         # 转派并直接指定民警
         officer = db.execute('SELECT username FROM users WHERE id=?', (int(new_officer_id),)).fetchone()
         officer_name = officer['username'] if officer else new_officer_id
+        # 若未生成档案号，转派时自动补生成
+        if not inc.get('archive_no'):
+            inc_data = db.execute('SELECT received_at FROM incidents WHERE id=?', (iid,)).fetchone()
+            archive_no_val = gen_archive_no(inc_data['received_at']) if inc_data else gen_archive_no(None)
+        else:
+            archive_no_val = inc['archive_no']
         db.execute('''
             UPDATE incidents
             SET status='dispatched',
@@ -869,11 +875,12 @@ def reassign_incident(iid):
                 dispatched_unit=?,
                 dispatched_at=datetime('now','localtime'),
                 accepted_at=NULL,
+                archive_no=?,
                 reassign_reason=?,
                 reassigned_at=datetime('now','localtime'),
                 reassigned_by=?
             WHERE id=?
-        ''', (new_unit, int(new_officer_id), new_unit, reassign_reason, session['user_id'], iid))
+        ''', (new_unit, int(new_officer_id), new_unit, archive_no_val, reassign_reason, session['user_id'], iid))
         db.execute('''
             INSERT INTO incident_logs (incident_id, action, detail, operator_id)
             VALUES (?, ?, ?, ?)
@@ -1067,7 +1074,7 @@ def my_dispatches():
         my_unit = unit_result['unit'] if unit_result else '290室'
     
     # 初始化 status_counts
-    status_counts = {'pending': 0, 'dispatched': 0, 'processing': 0, 'done': 0}
+    status_counts = {'pending': 0, 'outgoing': 0, 'dispatched': 0, 'processing': 0, 'done': 0}
     
     if role == 'admin':
         # 管理员：看全部，支持按单位筛选
@@ -1117,8 +1124,11 @@ def my_dispatches():
         
         # 状态筛选
         if status_filter == 'pending':
-            # 待派单：未派发单位 + 已派单位未派民警 + 已派民警未接单
-            sql += " AND i.status IN ('pending', 'unit_assigned', 'dispatched')"
+            # 待派单：仅显示指挥中心已派发到本单位，待派给办案组
+            sql += " AND i.status='unit_assigned'"
+        elif status_filter == 'outgoing':
+            # 已派发待接单：已派给办案组但尚未接单
+            sql += " AND i.status='dispatched'"
         elif status_filter == 'dispatched':
             # 已接单/已建案：民警已接单或已建案
             sql += " AND i.status IN ('accepted', 'case_created')"
@@ -1152,7 +1162,8 @@ def my_dispatches():
     if role == 'dispatcher' and my_unit:
         counts = db.execute('''
             SELECT
-                SUM(CASE WHEN status IN ('pending','unit_assigned','dispatched') THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN status='unit_assigned' THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN status='dispatched' THEN 1 ELSE 0 END) as outgoing,
                 SUM(CASE WHEN status IN ('accepted','case_created') THEN 1 ELSE 0 END) as dispatched,
                 SUM(CASE WHEN status='case_created' THEN 1 ELSE 0 END) as processing,
                 SUM(CASE WHEN status IN ('closed','archived') THEN 1 ELSE 0 END) as done
@@ -1160,6 +1171,7 @@ def my_dispatches():
         ''', (my_unit,)).fetchone()
         status_counts = {
             'pending': counts['pending'] or 0,
+            'outgoing': counts['outgoing'] or 0,
             'dispatched': counts['dispatched'] or 0,
             'processing': counts['processing'] or 0,
             'done': counts['done'] or 0,
