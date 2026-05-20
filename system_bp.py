@@ -24,57 +24,71 @@ def system_stats():
 
     # 时间维度筛选
     dim = request.args.get('dim', 'month')
-    if dim == 'day':
+    date_from = request.args.get('date_from', '').strip()
+    date_to = request.args.get('date_to', '').strip()
+    
+    if date_from and date_to:
+        # 自定义时间段
+        dim = 'custom'
+        start_date = date_from
+        end_date = date_to
+        dim_label = f'{date_from} ~ {date_to}（自定义）'
+    elif dim == 'day':
         start_date = now.isoformat()
+        end_date = now.isoformat()
         dim_label = f'{now}（今日）'
     elif dim == 'week':
         weekday = now.weekday()
         start_date = (now - datetime.timedelta(days=weekday)).isoformat()
+        end_date = now.isoformat()
         dim_label = f'{start_date} ~ {now}（本周）'
     elif dim == 'quarter':
         q_start_month = ((now.month - 1) // 3) * 3 + 1
         start_date = f'{now.year}-{q_start_month:02d}-01'
+        end_date = now.isoformat()
         dim_label = f'{now.year}年第{q_start_month // 3 + 1}季度'
     elif dim == 'year':
         start_date = f'{now.year}-01-01'
+        end_date = now.isoformat()
         dim_label = f'{now.year}年（全年）'
     else:  # month
         start_date = now.replace(day=1).isoformat()
+        end_date = now.isoformat()
         dim_label = f'{now.year}年{now.month}月（本月）'
 
     # ========== 1. 全局概览数据 ==========
     total_cases = db.execute(
-        "SELECT COUNT(*) as cnt FROM cases WHERE date(created_at)>=?", (start_date,)
+        "SELECT COUNT(*) as cnt FROM cases WHERE date(created_at)>=? AND date(created_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     closed_cases = db.execute(
-        "SELECT COUNT(*) as cnt FROM cases WHERE case_status='closed' AND date(created_at)>=?", (start_date,)
+        "SELECT COUNT(*) as cnt FROM cases WHERE case_status='closed' AND date(created_at)>=? AND date(created_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     archived_cases = db.execute(
-        "SELECT COUNT(*) as cnt FROM cases WHERE case_status='archived' AND date(created_at)>=?", (start_date,)
+        "SELECT COUNT(*) as cnt FROM cases WHERE case_status='archived' AND date(created_at)>=? AND date(created_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     investigating_cases = db.execute(
-        "SELECT COUNT(*) as cnt FROM cases WHERE case_status='under_investigation' AND date(created_at)>=?", (start_date,)
+        "SELECT COUNT(*) as cnt FROM cases WHERE case_status='under_investigation' AND date(created_at)>=? AND date(created_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     done_cases = closed_cases + archived_cases
     closed_rate = round(done_cases / total_cases * 100, 1) if total_cases > 0 else 0
 
     # 总接警量
     total_incidents = db.execute(
-        "SELECT COUNT(*) as cnt FROM incidents WHERE date(received_at)>=?", (start_date,)
+        "SELECT COUNT(*) as cnt FROM incidents WHERE date(received_at)>=? AND date(received_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     # 视频接警量
     video_incidents = db.execute(
-        "SELECT COUNT(*) as cnt FROM incidents WHERE source='video' AND date(received_at)>=?", (start_date,)
+        "SELECT COUNT(*) as cnt FROM incidents WHERE source='video' AND date(received_at)>=? AND date(received_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     # 待处理接警单
     pending_incidents = db.execute(
-        "SELECT COUNT(*) as cnt FROM incidents WHERE status='pending' AND date(received_at)>=?", (start_date,)
+        "SELECT COUNT(*) as cnt FROM incidents WHERE status='pending' AND date(received_at)>=? AND date(received_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
 
     # ========== 2. 事故类型分布 ==========
     type_stats = db.execute(
-        "SELECT case_type, COUNT(*) as cnt FROM cases WHERE date(created_at)>=? GROUP BY case_type ORDER BY cnt DESC",
-        (start_date,)
+        "SELECT case_type, COUNT(*) as cnt FROM cases WHERE date(created_at)>=? AND date(created_at)<=? GROUP BY case_type ORDER BY cnt DESC",
+        (start_date, end_date)
     ).fetchall()
     type_map = {
         'collision': '碰撞', 'property_damage': '财产损失', 'injury': '伤人',
@@ -89,29 +103,29 @@ def system_stats():
         SELECT COUNT(DISTINCT c.id) as cnt
         FROM cases c JOIN parties p ON p.case_id = c.id
         WHERE (p.vehicle_type = '电动自行车' OR p.vehicle_type = '共享单车')
-          AND date(c.created_at) >= ?
-    ''', (start_date,)).fetchone()['cnt']
+          AND date(c.created_at) >= ? AND date(c.created_at) <= ?
+    ''', (start_date, end_date)).fetchone()['cnt']
 
     ebike_closed = db.execute('''
         SELECT COUNT(DISTINCT c.id) as cnt
         FROM cases c JOIN parties p ON p.case_id = c.id
         WHERE (p.vehicle_type = '电动自行车' OR p.vehicle_type = '共享单车')
-          AND c.case_status = 'closed' AND date(c.created_at) >= ?
-    ''', (start_date,)).fetchone()['cnt']
+          AND c.case_status = 'closed' AND date(c.created_at) >= ? AND date(c.created_at) <= ?
+    ''', (start_date, end_date)).fetchone()['cnt']
 
     ebike_archived = db.execute('''
         SELECT COUNT(DISTINCT c.id) as cnt
         FROM cases c JOIN parties p ON p.case_id = c.id
         WHERE (p.vehicle_type = '电动自行车' OR p.vehicle_type = '共享单车')
-          AND c.case_status = 'archived' AND date(c.created_at) >= ?
-    ''', (start_date,)).fetchone()['cnt']
+          AND c.case_status = 'archived' AND date(c.created_at) >= ? AND date(c.created_at) <= ?
+    ''', (start_date, end_date)).fetchone()['cnt']
 
     ebike_investigating = db.execute('''
         SELECT COUNT(DISTINCT c.id) as cnt
         FROM cases c JOIN parties p ON p.case_id = c.id
         WHERE (p.vehicle_type = '电动自行车' OR p.vehicle_type = '共享单车')
-          AND c.case_status = 'under_investigation' AND date(c.created_at) >= ?
-    ''', (start_date,)).fetchone()['cnt']
+          AND c.case_status = 'under_investigation' AND date(c.created_at) >= ? AND date(c.created_at) <= ?
+    ''', (start_date, end_date)).fetchone()['cnt']
 
     ebike_done = ebike_closed + ebike_archived
     ebike_rate = round(ebike_done / ebike_total * 100, 1) if ebike_total > 0 else 0
@@ -178,28 +192,28 @@ def system_stats():
         SELECT c.case_type, COUNT(DISTINCT c.id) as cnt
         FROM cases c JOIN parties p ON p.case_id = c.id
         WHERE (p.vehicle_type = '电动自行车' OR p.vehicle_type = '共享单车')
-          AND date(c.created_at) >= ?
+          AND date(c.created_at) >= ? AND date(c.created_at) <= ?
           AND c.case_type IS NOT NULL AND c.case_type != ''
         GROUP BY c.case_type
         ORDER BY cnt DESC
-    ''', (start_date,)).fetchall()
+    ''', (start_date, end_date)).fetchall()
 
     # 电动车事故多发地点 TOP5
     ebike_location_stats = db.execute('''
         SELECT c.accident_location, COUNT(DISTINCT c.id) as cnt
         FROM cases c JOIN parties p ON p.case_id = c.id
         WHERE (p.vehicle_type = '电动自行车' OR p.vehicle_type = '共享单车')
-          AND date(c.created_at) >= ?
+          AND date(c.created_at) >= ? AND date(c.created_at) <= ?
           AND c.accident_location IS NOT NULL AND c.accident_location != ''
         GROUP BY c.accident_location
         ORDER BY cnt DESC
         LIMIT 5
-    ''', (start_date,)).fetchall()
+    ''', (start_date, end_date)).fetchall()
 
     # ========== 3. 事故多发地点 TOP10 ==========
     location_stats = db.execute(
-        "SELECT accident_location, COUNT(*) as cnt FROM cases WHERE date(created_at)>=? GROUP BY accident_location ORDER BY cnt DESC LIMIT 10",
-        (start_date,)
+        "SELECT accident_location, COUNT(*) as cnt FROM cases WHERE date(created_at)>=? AND date(created_at)<=? GROUP BY accident_location ORDER BY cnt DESC LIMIT 10",
+        (start_date, end_date)
     ).fetchall()
     loc_labels = [r['accident_location'] for r in location_stats]
     loc_data = [r['cnt'] for r in location_stats]
@@ -323,8 +337,8 @@ def system_stats():
                     0 as archived_cnt,
                     0 as investigating_cnt
                 FROM incidents
-                WHERE source='video' AND date(received_at) >= ?
-            ''', (start_date,)).fetchone()
+                WHERE source='video' AND date(received_at) >= ? AND date(received_at) <= ?
+            ''', (start_date, end_date)).fetchone()
         else:
             row = db.execute('''
                 SELECT
@@ -333,9 +347,9 @@ def system_stats():
                     SUM(CASE WHEN case_status='archived' THEN 1 ELSE 0 END) as archived_cnt,
                     SUM(CASE WHEN case_status='under_investigation' THEN 1 ELSE 0 END) as investigating_cnt
                 FROM cases
-                WHERE date(created_at) >= ?
+                WHERE date(created_at) >= ? AND date(created_at) <= ?
                   AND officer_name IN (SELECT username FROM users WHERE unit = ?)
-            ''', (start_date, unit)).fetchone()
+            ''', (start_date, end_date, unit)).fetchone()
 
         total = row['total'] or 0
         closed_cnt = row['closed_cnt'] or 0
@@ -449,7 +463,7 @@ def system_stats():
     
 
     return render_template('system_stats.html',
-        dim=dim, dim_label=dim_label,
+        dim=dim, dim_label=dim_label, date_from=date_from, date_to=date_to, end_date=end_date,
         total_cases=total_cases, closed_cases=closed_cases, archived_cases=archived_cases,
         investigating_cases=investigating_cases, done_cases=done_cases, closed_rate=closed_rate,
         total_incidents=total_incidents, video_incidents=video_incidents, pending_incidents=pending_incidents,

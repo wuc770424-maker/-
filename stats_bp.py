@@ -664,7 +664,7 @@ def command_stats():
     """指挥中心统计分析页面"""
     if not session.get('logged_in'):
         return redirect(url_for('index'))
-    if not require_role(('command', 'reviewer', 'admin')):
+    if not require_role(('command', 'admin')):
         return redirect(url_for('index'))
 
     db = get_db()

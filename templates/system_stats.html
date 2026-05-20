@@ -23,6 +23,26 @@
   {% endfor %}
 </div>
 
+<!-- 自定义时间段 -->
+<form class="row g-2 mb-3 align-items-end" method="get" action="{{ url_for('system.system_stats') }}">
+  <div class="col-auto">
+    <label class="form-label small text-muted mb-0">开始日期</label>
+    <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from or '' }}">
+  </div>
+  <div class="col-auto">
+    <label class="form-label small text-muted mb-0">结束日期</label>
+    <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to or '' }}">
+  </div>
+  <div class="col-auto">
+    <button type="submit" class="btn btn-sm btn-outline-primary">查询</button>
+  </div>
+  {% if dim == 'custom' %}
+  <div class="col-auto">
+    <a href="{{ url_for('system.system_stats', dim='month') }}" class="btn btn-sm btn-outline-secondary">清除</a>
+  </div>
+  {% endif %}
+</form>
+
 <!-- ====== 核心概览 ====== -->
 <div class="row g-3 mb-3">
   <div class="col-6 col-md-2">

@@ -45,7 +45,7 @@
 <nav>
 <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">📋 案件列表</a>
 
-{% if session.get('role') in ('command', 'reviewer', 'admin') %}
+{% if session.get('role') in ('command', 'admin') %}
 <a href="{{ url_for('incident.incident_list') }}" class="nav-link {% if request.endpoint == 'incident_list' %}active{% endif %}">🚨 接警单
   {% if incident_pending_count > 0 %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ incident_pending_count }}</span>{% endif %}
   {% if dispatch_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ dispatch_pending_count }}</span>{% endif %}
@@ -81,7 +81,7 @@
   {% if closed_review_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ closed_review_count }}</span>{% endif %}
 </a>
 {% endif %}
-{% if session.get('role') in ('command', 'reviewer', 'admin') %}
+{% if session.get('role') in ('command', 'admin') %}
 <a href="{{ url_for('stats.command_stats') }}" class="nav-link {% if request.endpoint == 'command_stats' %}active{% endif %}">📊 指挥中心统计</a>
 {% endif %}
 {% if session.get('role') in ('officer', 'reviewer', 'admin', 'statistician') and not session.get('unit', '').startswith('办案') %}
