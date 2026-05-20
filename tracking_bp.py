@@ -56,6 +56,7 @@ def api_tracking_cases():
            ) AS last_operator
        FROM cases c
        LEFT JOIN users u ON c.officer_name = u.username
+   WHERE 1=1
    """
     # 只显示当前由办案组持有的案件（办案一组～办案八组）
     sql += """

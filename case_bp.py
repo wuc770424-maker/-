@@ -2025,6 +2025,14 @@ def transfer_case(case_id):
         log_msg = '案件从 [' + old_officer + '] 流转至 [' + target_unit + ']，原因：' + reason
     
     db.execute('UPDATE cases SET officer_name=? WHERE id=?', (new_officer, case_id))
+    
+    # 记录流转轨迹
+    transfer_type = 'return' if target_unit == '__dispatcher__' else 'transfer'
+    db.execute(
+        'INSERT INTO case_transfer_log (case_id, case_number, from_holder, to_holder, transfer_type, operator_id, operator_name, remark) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        (case_id, case['case_number'], old_officer, new_officer, transfer_type, session['user_id'], session.get('username', ''), reason)
+    )
+    
     db.execute('INSERT INTO logs (user_id, action, message) VALUES (?, ?, ?)',
         (session['user_id'], '案件流转', log_msg))
     db.commit()
@@ -2051,4 +2059,5 @@ def serve_upload(case_id, filename):
     return jsonify({'error': '文件不存在'}), 404
 
 # ==================== 用户管理（仅管理员） ====================
+
 
