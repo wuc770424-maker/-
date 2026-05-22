@@ -1,22 +1,8 @@
-﻿from flask import Blueprint, render_template, request
+from flask import Blueprint, render_template, request
 from db import get_db
 from datetime import datetime, timedelta
 
 bp = Blueprint('reconcile', __name__, url_prefix='/reconcile')
-
-def parse_dt(s):
-    if not s:
-        return None
-    s = s.replace('Z', '+00:00')
-    for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%dT%H:%M:%S', '%Y-%m-%d %H:%M:%S.%f'):
-        try:
-            return datetime.strptime(s[:19], fmt.replace('%f', '').replace('T', ' '))
-        except ValueError:
-            pass
-    try:
-        return datetime.fromisoformat(s)
-    except ValueError:
-        return None
 
 def build_periods(dim):
     now = datetime.now()
@@ -38,7 +24,6 @@ def build_periods(dim):
 
 @bp.route('/')
 def reconcile_index():
-    """指挥中心对账：每天派发给各单位的接警数、结案数、中队转事故队数"""
     from flask import session, redirect, url_for
     from auth import require_role
     if not session.get('logged_in'):
@@ -55,9 +40,23 @@ def reconcile_index():
     for period in periods:
         fmt_start = period['start'].strftime('%Y-%m-%dT%H:%M:%S')
         fmt_end = period['end'].strftime('%Y-%m-%dT%H:%M:%S')
+        
+        # 当日接警总数
+        total_recv = db.execute(
+            'SELECT COUNT(*) as cnt FROM incidents WHERE source="command" AND received_at >= ? AND received_at <= ?',
+            (fmt_start, fmt_end)
+        ).fetchone()['cnt']
+        
+        # 当日已派出数
+        total_dispatched = db.execute(
+            'SELECT COUNT(*) as cnt FROM incidents WHERE source="command" AND status!="pending" AND received_at >= ? AND received_at <= ?',
+            (fmt_start, fmt_end)
+        ).fetchone()['cnt']
+        
+        # 各单位接单数 + 结案数
         unit_data = {}
         for unit in all_units:
-            dispatched = db.execute(
+            received = db.execute(
                 'SELECT COUNT(*) as cnt FROM incidents WHERE source="command" AND assigned_unit=? AND received_at >= ? AND received_at <= ?',
                 (unit, fmt_start, fmt_end)
             ).fetchone()['cnt']
@@ -65,18 +64,14 @@ def reconcile_index():
                 'SELECT COUNT(DISTINCT i.id) as cnt FROM incidents i JOIN cases c ON c.incident_id=i.id WHERE i.source="command" AND i.assigned_unit=? AND c.case_status="closed" AND i.received_at >= ? AND i.received_at <= ?',
                 (unit, fmt_start, fmt_end)
             ).fetchone()['cnt']
-            transferred = db.execute(
-                'SELECT COUNT(*) as cnt FROM incidents WHERE source="command" AND assigned_unit=? AND (status="forwarded" OR status="returned") AND received_at >= ? AND received_at <= ?',
-                (unit, fmt_start, fmt_end)
-            ).fetchone()['cnt']
-            diff = dispatched - closed
-            unit_data[unit] = {
-                'dispatched': dispatched,
-                'closed': closed,
-                'transferred': transferred,
-                'diff': diff,
-            }
-        rows.append({'period': period['label'], 'units': unit_data})
+            unit_data[unit] = {'received': received, 'closed': closed}
+        
+        rows.append({
+            'period': period['label'],
+            'total_recv': total_recv,
+            'total_dispatched': total_dispatched,
+            'units': unit_data,
+        })
 
     db.close()
     return render_template('reconcile.html', rows=rows, dim=dim, all_units=all_units)
