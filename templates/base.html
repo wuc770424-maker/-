@@ -1,353 +1,163 @@
-﻿<!DOCTYPE html>
-<html lang=\"zh-CN\">
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
-    <meta charset=\"UTF-8\">
-    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">
-    <title>{% block title %}江\u6c49\u533a\u4ea4\u901a\u5927\u961f\u6848\u4ef6\u7ba1\u7406\u7cfb\u7edf{% endblock %}</title>
-    <link href=\"{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}\" rel=\"stylesheet\">
-    <link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css\">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}江汉区交通大队案件管理系统{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        :root {
-            --sidebar-bg: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-            --sidebar-width: 240px;
-            --primary-glow: #0ef;
-            --accent-blue: #4facfe;
-            --accent-purple: #a855f7;
-            --card-shadow: 0 8px 32px rgba(0,0,0,0.1);
-            --card-border: 1px solid rgba(255,255,255,0.1);
-            --transition-speed: 0.3s;
-        }
-        * { transition: background-color var(--transition-speed), box-shadow var(--transition-speed), transform var(--transition-speed); }
-        body { background: #f0f2f5; font-family: \"Microsoft YaHei\", \"\u5fae\u8f6f\u96c5\u9ed1\", sans-serif; }
-        
-        /* \u4fa7\u8fb9\u680f */
-        .sidebar {
-            min-height: 100vh;
-            background: var(--sidebar-bg);
-            color: white;
-            position: sticky;
-            top: 0;
-            box-shadow: 4px 0 20px rgba(0,0,0,0.15);
-            z-index: 100;
-        }
+        /* 侧边栏基础样式 */
+        .sidebar { min-height: 100vh; background: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); box-shadow: 4px 0 20px rgba(0,0,0,0.15); color: white; font-family: "SimHei", "Microsoft YaHei", "微软雅黑", sans-serif; position: sticky; top: 0; }
         .sidebar h5 {
-            font-weight: 700;
-            font-size: 18px;
+            font-family: "SimHei", "Microsoft YaHei", "微软雅黑", sans-serif;
+            font-weight: 900;
+            font-size: 20px;
+            line-height: 1.6;
             text-align: center;
-            padding: 16px 10px;
-            margin-bottom: 8px;
-            color: #fff;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            letter-spacing: 1px;
-        }
-        .sidebar h5 img { height: 36px; vertical-align: middle; margin-right: 8px; filter: drop-shadow(0 0 4px rgba(79,172,254,0.5)); }
-        .nav-link {
-            color: rgba(255,255,255,0.75);
-            font-size: 14px;
-            margin: 4px 12px;
-            padding: 10px 14px;
-            border-radius: 10px;
-            transition: all 0.25s ease;
-            position: relative;
-            overflow: hidden;
-        }
-        .nav-link::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 0;
-            height: 100%;
-            width: 3px;
-            background: linear-gradient(180deg, var(--accent-blue), var(--accent-purple));
-            transform: scaleY(0);
-            transition: transform 0.25s ease;
-        }
-        .nav-link:hover, .nav-link.active {
-            background: rgba(255,255,255,0.08);
-            color: #fff;
-            transform: translateX(4px);
-        }
-        .nav-link:hover::before, .nav-link.active::before { transform: scaleY(1); }
-        .nav-link i { width: 22px; text-align: center; margin-right: 8px; font-size: 15px; }
-        .nav-link .badge { position: relative; top: -1px; }
-
-        /* \u5185\u5bb9\u533a */
-        .content { padding: 24px 28px !important; }
-        
-        /* \u5361\u7247\u4f18\u5316 */
-        .card {
-            border: var(--card-border);
-            box-shadow: var(--card-shadow);
-            border-radius: 14px;
-            overflow: hidden;
-            transition: all 0.3s ease;
-            background: rgba(255,255,255,0.95);
-            backdrop-filter: blur(10px);
-        }
-        .card:hover { box-shadow: 0 12px 40px rgba(0,0,0,0.12); transform: translateY(-2px); }
-        .card-header {
-            font-weight: 600;
-            border-bottom: 1px solid rgba(0,0,0,0.05);
-            padding: 14px 20px;
-        }
-        .card-header.bg-primary { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%) !important; }
-        .card-header.bg-success { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%) !important; }
-        .card-header.bg-warning { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%) !important; }
-        .card-header.bg-info { background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%) !important; }
-        .card-header.bg-danger { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important; }
-        .card-header.bg-secondary { background: linear-gradient(135deg, #4b6cb7 0%, #182848 100%) !important; }
-        .card-header.text-white { color: #fff !important; }
-
-        /* \u6309\u94ae\u4f18\u5316 */
-        .btn {
+            border: 3px solid #3498db;
             border-radius: 8px;
-            font-weight: 500;
-            transition: all 0.25s ease;
-            position: relative;
-            overflow: hidden;
+            padding: 8px 6px;
+            margin-bottom: 10px;
+            color: #ecf0f1;
         }
-        .btn::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 0;
-            height: 0;
-            background: rgba(255,255,255,0.2);
-            border-radius: 50%;
-            transform: translate(-50%, -50%);
-            transition: width 0.6s, height 0.6s;
-        }
-        .btn:active::after { width: 300px; height: 300px; }
-        .btn:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
-        .btn-warning { background: linear-gradient(135deg, #f6d365, #fda085); border: none; color: #fff !important; }
-        .btn-primary { background: linear-gradient(135deg, #4facfe, #00f2fe); border: none; }
-        .btn-success { background: linear-gradient(135deg, #43e97b, #38f9d7); border: none; color: #fff !important; }
-        .btn-danger { background: linear-gradient(135deg, #f093fb, #f5576c); border: none; }
-        .btn-info { background: linear-gradient(135deg, #a18cd1, #fbc2eb); border: none; color: #fff !important; }
-        .btn-outline-primary { border-color: #4facfe; color: #4facfe; }
-        .btn-outline-primary:hover { background: linear-gradient(135deg, #4facfe, #00f2fe); border-color: transparent; }
+        .nav-link { color: #ecf0f1; font-size: 16px; font-family: "SimHei", "Microsoft YaHei", "微软雅黑", sans-serif; margin: 6px 15px; padding: 8px 12px; }
+        .nav-link:hover, .nav-link.active { background: #34495e; color: white; border-radius: 6px; }
+        .card-header { font-weight: 600; border-bottom: 1px solid rgba(0,0,0,0.05); padding: 14px 20px; }
+        .sidebar .small { font-family: "SimHei", "Microsoft YaHei", "微软雅黑", sans-serif; }
 
-        /* \u8868\u683c */
-        .table {
-            border-radius: 12px;
-            overflow: hidden;
-            font-size: 14px;
+        /* 响应式：1200px~1919px */
+        @media (max-width: 1919px) and (min-width: 1200px) {
+            .sidebar h5 { font-size: 17px; padding: 6px 4px; margin-bottom: 8px; border-width: 2px; }
+            .nav-link { font-size: 14px; margin: 4px 10px; padding: 6px 10px; }
         }
-        .table thead th {
-            background: linear-gradient(135deg, #1a1a2e, #16213e) !important;
-            color: #fff !important;
-            font-weight: 600;
-            border: none;
-            padding: 12px 16px;
+        /* 响应式：768px~1199px（平板） */
+        @media (max-width: 1199px) {
+            .sidebar h5 { font-size: 16px; padding: 6px 4px; margin-bottom: 6px; border-width: 2px; }
+            .nav-link { font-size: 13px; margin: 3px 8px; padding: 5px 8px; }
         }
-        .table tbody tr { transition: all 0.2s ease; }
-        .table tbody tr:hover { background: rgba(79,172,254,0.05) !important; transform: scale(1.002); }
-        .table-striped tbody tr:nth-of-type(odd) { background: rgba(0,0,0,0.02); }
-
-        /* \u8868\u5355 */
-        .form-control, .form-select {
-            border-radius: 8px;
-            border: 1px solid #e0e0e0;
-            padding: 10px 14px;
-            transition: all 0.25s ease;
-        }
-        .form-control:focus, .form-select:focus {
-            border-color: #4facfe;
-            box-shadow: 0 0 0 3px rgba(79,172,254,0.15);
-        }
-
-        /* \u5bfc\u822a\u6807\u7b7e */
-        .nav-tabs .nav-link {
-            color: #555 !important;
-            border: none !important;
-            border-radius: 8px 8px 0 0;
-            padding: 10px 18px;
-            font-weight: 500;
-            transition: all 0.25s ease;
-        }
-        .nav-tabs .nav-link:hover { color: #333 !important; background: rgba(79,172,254,0.05); }
-        .nav-tabs .nav-link.active {
-            color: #fff !important;
-            background: linear-gradient(135deg, #4facfe, #00f2fe) !important;
-            box-shadow: 0 4px 15px rgba(79,172,254,0.3);
-        }
-
-        /* \u5f39\u7a97 */
-        .modal-content {
-            border-radius: 16px;
-            border: none;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
-        }
-        .modal-header {
-            border-radius: 16px 16px 0 0;
-            border-bottom: 1px solid rgba(0,0,0,0.05);
-        }
-
-        /* \u5fae\u578b\u52a8\u753b */
-        @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(20px); }
+            @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(15px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .content > * { animation: fadeInUp 0.4s ease forwards; }
-        @keyframes pulse-glow {
-            0%, 100% { box-shadow: 0 0 5px rgba(79,172,254,0.3); }
-            50% { box-shadow: 0 0 20px rgba(79,172,254,0.6); }
-        }
-        .badge-dot { animation: pulse-glow 2s infinite; }
-
-        /* \u52a0\u8f7d\u52a8\u753b */
-        .loading-spinner {
-            display: inline-block;
-            width: 18px;
-            height: 18px;
-            border: 2px solid rgba(79,172,254,0.2);
-            border-top-color: #4facfe;
-            border-radius: 50%;
-            animation: spin 0.6s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        /* \u54cd\u5e94\u5f0f */
-        @media (max-width: 1199px) {
-            .sidebar h5 { font-size: 15px; padding: 12px 8px; }
-            .nav-link { font-size: 13px; margin: 3px 8px; padding: 8px 10px; }
-            .content { padding: 16px 18px !important; }
-        }
-        @media (max-width: 767px) {
-            .sidebar { min-height: auto; position: relative; }
-            .content { padding: 12px 14px !important; }
-            .table { font-size: 12px; }
-        }
-
-        /* \u4e3b\u9898\u4e2a\u6027\u5316\u5feb\u7167\uff08\u5916\u90e8\u5f15\u7528\u5931\u8d25\u65f6\u5907\u7528\uff09 */
-        .fa, .fas, .far, .fab { font-family: \"Font Awesome 6 Free\", \"FontAwesome\"; }
     </style>
 </head>
 <body>
-<div class=\"container-fluid\">
-<div class=\"row align-items-start\">
-<div class=\"col-xl-2 col-lg-2 col-md-3 col-12 sidebar p-3\">
-<h5><img src=\"/static/badge.png\"><span>江\u6c49\u533a\u4ea4\u901a\u5927\u961f<br>案\u4ef6\u7ba1\u7406\u7cfb\u7edf</span></h5>
+<div class="container-fluid">
+<div class="row align-items-start">
+<div class="col-xl-2 col-lg-2 col-md-3 col-12 sidebar p-3">
+<h5><img src="/static/badge.png" style="height:32px;vertical-align:middle;margin-right:6px;">江汉区交通大队<br>案件管理系统</h5>
 <nav>
-<a href=\"{{ url_for('index') }}\" class=\"nav-link {% if request.endpoint == 'index' %}active{% endif %}\"><i class=\"fas fa-gavel\"></i>案\u4ef6\u5217\u8868</a>
+<a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}"><i class="fas fa-gavel"></i> 案件列表</a>
 
-{% if session.get('role') in ('command', 'admin') %}
-<a href=\"{{ url_for('incident.incident_list') }}\" class=\"nav-link {% if request.endpoint == 'incident_list' %}active{% endif %}\"><i class=\"fas fa-phone-alt\"></i>接\u8b66\u5355
-  {% if incident_pending_count > 0 %}<span class=\"badge bg-warning text-dark rounded-pill ms-1\">{{ incident_pending_count }}</span>{% endif %}
-  {% if dispatch_pending_count > 0 %}<span class=\"badge bg-danger rounded-pill ms-1\">{{ dispatch_pending_count }}</span>{% endif %}
+{% if session.get('role') in ('command', 'reviewer', 'admin') %}
+<a href="{{ url_for('incident.incident_list') }}" class="nav-link {% if request.endpoint == 'incident_list' %}active{% endif %}"><i class="fas fa-phone-alt"></i> 接警单
+  {% if incident_pending_count > 0 %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ incident_pending_count }}</span>{% endif %}
+  {% if dispatch_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ dispatch_pending_count }}</span>{% endif %}
 </a>
 {% endif %}
 
 {% if session.get('role') in ('officer', 'dispatcher', 'admin') %}
-<a href=\"{{ url_for('incident.my_dispatches') }}\" class=\"nav-link {% if request.endpoint == 'my_dispatches' %}active{% endif %}\"><i class=\"fas fa-tasks\"></i>我\u7684\u6d3e\u5355
-  {% if my_dispatch_count > 0 and session.get('role') == 'dispatcher' %}<span class=\"badge bg-warning text-dark rounded-pill ms-1\">{{ my_dispatch_count }}</span>{% endif %}
-  {% if officer_pending_count > 0 and session.get('role') == 'officer' %}<span class=\"badge bg-danger rounded-pill ms-1\">{{ officer_pending_count }}</span>{% endif %}
+<a href="{{ url_for('incident.my_dispatches') }}" class="nav-link {% if request.endpoint == 'my_dispatches' %}active{% endif %}"><i class="fas fa-tasks"></i> 我的派单
+  {% if my_dispatch_count > 0 and session.get('role') == 'dispatcher' %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ my_dispatch_count }}</span>{% endif %}
+  {% if officer_pending_count > 0 and session.get('role') == 'officer' %}<span class="badge bg-danger rounded-pill ms-1">{{ officer_pending_count }}</span>{% endif %}
 </a>
 {% endif %}
 
 {% if session.get('role') in ('clerk', 'officer', 'reviewer', 'admin', 'dispatcher') %}
-<a href=\"{{ url_for('case.manage_cases') }}\" class=\"nav-link {% if request.endpoint == 'manage_cases' %}active{% endif %}\"><i class=\"fas fa-pen\"></i>录\u5165\u6848\u4ef6</a>
+<a href="{{ url_for('case.manage_cases') }}" class="nav-link {% if request.endpoint == 'manage_cases' %}active{% endif %}"><i class="fas fa-pen"></i> 录入案件</a>
 {% endif %}
 
 {% if session.get('role') in ('officer', 'clerk', 'video_officer') %}
-<a href=\"{{ url_for('case.my_cases') }}\" class=\"nav-link {% if request.endpoint == 'my_cases' %}active{% endif %}\"><i class=\"fas fa-folder-open\"></i>我\u7684\u6848\u4ef6</a>
+<a href="{{ url_for('case.my_cases') }}" class="nav-link {% if request.endpoint == 'my_cases' %}active{% endif %}"><i class="fas fa-folder-open"></i> 我的案件</a>
 {% endif %}
 
 {% if session.get('role') in ('video_officer', 'reviewer', 'admin') %}
-<a href=\"{{ url_for('video.video_new_incident') }}\" class=\"nav-link {% if request.endpoint == 'video_new_incident' %}active{% endif %}\"><i class=\"fas fa-video\"></i>视\u9891\u63a5\u8b66</a>
-<a href=\"{{ url_for('video.video_incident_list') }}\" class=\"nav-link {% if request.endpoint == 'video_incident_list' %}active{% endif %}\"><i class=\"fas fa-clapperboard\"></i>视\u9891\u63a5\u8b66\u5355</a>
+<a href="{{ url_for('video.video_new_incident') }}" class="nav-link {% if request.endpoint == 'video_new_incident' %}active{% endif %}"><i class="fas fa-video"></i> 视频接警</a>
+<a href="{{ url_for('video.video_incident_list') }}" class="nav-link {% if request.endpoint == 'video_incident_list' %}active{% endif %}"><i class="fas fa-clapperboard"></i> 视频接警单</a>
 {% endif %}
 
-<a href=\"{{ url_for('case.search_case') }}\" class=\"nav-link {% if request.endpoint == 'search_case' %}active{% endif %}\"><i class=\"fas fa-search\"></i>案\u4ef6\u67e5\u8be2</a>
-
-{% if session.get('role') not in ('command', 'statistician') and not session.get('unit', '').startswith('\u529e\u6848') %}
-<a href=\"{{ url_for('case.case_archive') }}\" class=\"nav-link {% if request.endpoint == 'case_archive' %}active{% endif %}\"><i class=\"fas fa-archive\"></i>来\u961f\u5907\u6848</a>
+<a href="{{ url_for('case.search_case') }}" class="nav-link {% if request.endpoint == 'search_case' %}active{% endif %}"><i class="fas fa-search"></i> 案件查询</a>
+{% if session.get('role') not in ('command',) and not session.get('unit', '').startswith('办案') %}
+<a href="{{ url_for('case.case_archive') }}" class="nav-link {% if request.endpoint == 'case_archive' %}active{% endif %}"> 来队备案</a>
 {% endif %}
-
-{% if session.get('role') not in ('command', 'statistician') %}
-<a href=\"{{ url_for('case.closed_case_review') }}\" class=\"nav-link {% if request.endpoint == 'closed_case_review' %}active{% endif %}\"><i class=\"fas fa-check-circle\"></i>已\u7ed3\u6848\u5ba1\u6838
-  {% if closed_review_count > 0 %}<span class=\"badge bg-danger rounded-pill ms-1\">{{ closed_review_count }}</span>{% endif %}
+{% if session.get('role') not in ('command',) %}
+<a href="{{ url_for('case.closed_case_review') }}" class="nav-link {% if request.endpoint == 'closed_case_review' %}active{% endif %}"> <i class="fas fa-check-circle"></i> 已结案审核
+  {% if closed_review_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ closed_review_count }}</span>{% endif %}
 </a>
 {% endif %}
-
-{% if session.get('role') in ('command', 'admin') %}
-<a href=\"{{ url_for('stats.command_stats') }}\" class=\"nav-link {% if request.endpoint == 'command_stats' %}active{% endif %}\"><i class=\"fas fa-chart-bar\"></i>指\u6325\u4e2d\u5fc3\u7edf\u8ba1</a>
+{% if session.get('role') in ('command', 'reviewer', 'admin') %}
+<a href="{{ url_for('stats.command_stats') }}" class="nav-link {% if request.endpoint == 'command_stats' %}active{% endif %}"><i class="fas fa-chart-bar"></i> 指挥中心统计</a>
 {% endif %}
-
-{% if session.get('role') in ('officer', 'reviewer', 'admin', 'statistician') and not session.get('unit', '').startswith('\u529e\u6848') %}
-<a href=\"{{ url_for('stats.stats') }}\" class=\"nav-link {% if request.endpoint == 'stats.stats' %}active{% endif %}\"><i class=\"fas fa-chart-pie\"></i>案\u4ef6\u7edf\u8ba1</a>
+{% if session.get('role') in ('officer', 'reviewer', 'admin', 'statistician') and not session.get('unit', '').startswith('办案') %}
+<a href="{{ url_for('stats.stats') }}" class="nav-link {% if request.endpoint == 'stats.stats' %}active{% endif %}"><i class="fas fa-chart-pie"></i> 案件统计</a>
 {% endif %}
-
 {% if session.get('role') in ('officer', 'admin') %}
-<a href=\"{{ url_for('stats.group_stats') }}\" class=\"nav-link {% if request.endpoint == 'group_stats' %}active{% endif %}\"><i class=\"fas fa-chart-line\"></i>办\u6848\u7ec4\u7edf\u8ba1</a>
+<a href="{{ url_for('stats.group_stats') }}" class="nav-link {% if request.endpoint == 'group_stats' %}active{% endif %}"><i class="fas fa-chart-line"></i> 办案组统计</a>
 {% endif %}
-
 {% if session.get('role') in ('admin', 'reviewer', 'statistician') %}
-<a href=\"{{ url_for('system.system_stats') }}\" class=\"nav-link {% if request.endpoint == 'system_stats' %}active{% endif %}\"><i class=\"fas fa-chart-simple\"></i>系\u7edf\u7edf\u8ba1\u5206\u6790</a>
+<a href="{{ url_for('system.system_stats') }}" class="nav-link {% if request.endpoint == 'system_stats' %}active{% endif %}"><i class="fas fa-chart-simple"></i> 系统统计分析</a>
 {% endif %}
 
 {% if session.get('role') in ('reviewer', 'admin', 'dispatcher', 'command') %}
-<a href=\"{{ url_for('reconcile.reconcile_index') }}\" class=\"nav-link {% if request.endpoint == 'reconcile.reconcile_index' %}active{% endif %}\"><i class=\"fas fa-scale-balanced\"></i>警\u60c5\u5bf9\u8d26</a>
+<a href="{{ url_for('reconcile.reconcile_index') }}" class="nav-link {% if request.endpoint == 'reconcile.reconcile_index' %}active{% endif %}"><i class="fas fa-scale-balanced"></i> 警情对账</a>
 {% endif %}
 
 {% if session.get('role') in ('reviewer', 'admin') %}
-<a href=\"{{ url_for('case.modification_requests') }}\" class=\"nav-link {% if request.endpoint == 'modification_requests' %}active{% endif %}\"><i class=\"fas fa-file-pen\"></i>修\u6539\u5ba1\u6279
-  {% if pending_request_count > 0 %}<span class=\"badge bg-danger rounded-pill ms-1\">{{ pending_request_count }}</span>{% endif %}
+<a href="{{ url_for('case.modification_requests') }}" class="nav-link {% if request.endpoint == 'modification_requests' %}active{% endif %}">📋 修改审批
+  {% if pending_request_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ pending_request_count }}</span>{% endif %}
 </a>
 {% endif %}
-
 {% if session.get('role') in ('dispatcher', 'admin') %}
-<a href=\"{{ url_for('case.case_reviews') }}\" class=\"nav-link {% if request.endpoint == 'case_reviews' %}active{% endif %}\"><i class=\"fas fa-clipboard-check\"></i>定\u8d23/\u7ed3\u6848\u5ba1\u6838
-  {% if case_review_pending_count > 0 %}<span class=\"badge bg-danger rounded-pill ms-1\">{{ case_review_pending_count }}</span>{% endif %}
+<a href="{{ url_for('case.case_reviews') }}" class="nav-link {% if request.endpoint == 'case_reviews' %}active{% endif %}"><i class="fas fa-clipboard-check"></i> 定责/结案审核
+  {% if case_review_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ case_review_pending_count }}</span>{% endif %}
 </a>
-<a href=\"{{ url_for('case.file_transfer') }}\" class=\"nav-link {% if request.endpoint == 'file_transfer' %}active{% endif %}\"><i class=\"fas fa-folder-open\"></i>档\u6848\u501f\u8c03</a>
+<a href="{{ url_for('case.file_transfer') }}" class="nav-link {% if request.endpoint == 'file_transfer' %}active{% endif %}"><i class="fas fa-folder-open"></i> 档案借调</a>
 {% endif %}
-
-{% if session.get('role') in ('dispatcher', 'admin') %}
-<a href=\"{{ url_for('tracking.tracking_dashboard') }}\" class=\"nav-link {% if request.endpoint == 'tracking.tracking_dashboard' %}active{% endif %}\"><i class=\"fas fa-location-dot\"></i>案\u4ef6\u8ffd\u8e2a</a>
-{% endif %}
-
 {% if session.get('role') == 'admin' %}
-<a href=\"{{ url_for('user.list_users') }}\" class=\"nav-link {% if request.endpoint == 'list_users' %}active{% endif %}\"><i class=\"fas fa-users\"></i>用\u6237\u7ba1\u7406</a>
-<a href=\"{{ url_for('system.system_settings') }}\" class=\"nav-link {% if request.endpoint == 'system_settings' %}active{% endif %}\"><i class=\"fas fa-gear\"></i>系\u7edf\u8bbe\u7f6e</a>
-<a href=\"{{ url_for('system.operation_logs') }}\" class=\"nav-link {% if request.endpoint == 'operation_logs' %}active{% endif %}\"><i class=\"fas fa-list\"></i>操\u4f5c\u65e5\u5fd7</a>
+<a href="{{ url_for('user.list_users') }}" class="nav-link {% if request.endpoint == 'list_users' %}active{% endif %}"><i class="fas fa-users"></i> 用户管理</a>
+<a href="{{ url_for('system.system_settings') }}" class="nav-link {% if request.endpoint == 'system_settings' %}active{% endif %}"><i class="fas fa-gear"></i> 系统设置</a>
+      <a href="{{ url_for('system.operation_logs') }}" class="nav-link {% if request.endpoint == 'operation_logs' %}active{% endif %}"><i class="fas fa-list"></i> 操作日志</a>
 {% endif %}
-
 {% if session.get('logged_in') %}
-<div class=\"mt-4 pt-3 ps-3 small\" style=\"border-top:1px solid rgba(255,255,255,0.1);color:rgba(255,255,255,0.6)\">
-  <i class=\"fas fa-user me-1\"></i>{{ session.get('username') }}
-  {% if session.get('role') == 'admin' %}(\u7ba1\u7406\u5458)
-  {% elif session.get('role') == 'reviewer' %}(\u4e2d\u961f\u957f)
-  {% elif session.get('role') == 'officer' %}(\u529e\u6848\u5458)
-  {% elif session.get('role') == 'clerk' %}(\u5f55\u5165\u5458)
-  {% elif session.get('role') == 'command' %}(\u6307\u6325\u4e2d\u5fc3)
-  {% elif session.get('role') == 'dispatcher' %}({{ session.get('unit', '\u672a\u77e5') }}\u8c03\u5ea6)
-  {% elif session.get('role') == 'statistician' %}(\u7edf\u8ba1\u5458)
-  {% elif session.get('role') == 'video_officer' %}(\u89c6\u9891\u5feb\u5904)
-  {% endif %}
-  <div class=\"mt-1\" style=\"color:rgba(255,255,255,0.35);font-size:11px\">v{{ app_version }}</div>
+<div class="mt-3 ps-3 small" style="color:#fff">当前用户：{{ session.get('username') }}
+{% if session.get('role') == 'admin' %}(管理员)
+{% elif session.get('role') == 'reviewer' %}(中队长)
+{% elif session.get('role') == 'officer' %}(办案员)
+{% elif session.get('role') == 'clerk' %}(录入员)
+{% elif session.get('role') == 'command' %}(指挥中心)
+{% elif session.get('role') == 'dispatcher' %}({{ session.get('unit', '未知') }}调度)
+{% elif session.get('role') == 'statistician' %}(统计员)
+{% elif session.get('role') == 'video_officer' %}(视频快处)
+{% endif %}
 </div>
-<a href=\"{{ url_for('logout') }}\" class=\"nav-link\"><i class=\"fas fa-sign-out-alt\"></i>退\u51fa\u767b\u5f55</a>
+<div class="ps-3 small" style="color:#b8c7d3">版本号：{{ app_version }}</div>
+<a href="{{ url_for('logout') }}" class="nav-link"><i class="fas fa-sign-out-alt"></i> 退出登录</a>
 {% endif %}
 </nav>
 </div>
-<div class=\"col-xl-10 col-lg-10 col-md-9 col-12 content p-3 p-lg-4\">
+<div class="col-xl-10 col-lg-10 col-md-9 col-12 content p-3 p-lg-4">
 {% with messages = get_flashed_messages(with_categories=true) %}
 {% if messages %}
+<div class="alerts">
 {% for category, message in messages %}
-<div class=\"alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show shadow-sm\">
-  <i class=\"fas fa-{{ 'exclamation-circle' if category == 'error' else 'check-circle' }} me-2\"></i>{{ message }}
-  <button type=\"button\" class=\"btn-close\" data-bs-dismiss=\"alert\"></button>
+<div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show">
+{{ message }}
+<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
 </div>
 {% endfor %}
+</div>
 {% endif %}
 {% endwith %}
 
 {% if license_status and license_status.should_warn %}
-<div class=\"alert alert-warning d-flex justify-content-between align-items-center shadow-sm\">
-  <div><i class=\"fas fa-clock me-2\"></i><strong>\u7cfb\u7edf\u6388\u6743\u63d0\u9192\uff1a</strong>\u5f53\u524d\u6388\u6743\u5269\u4f59 {{ license_status.remaining_days }} \u5929\uff0c\u5230\u671f\u65e5\u671f\uff1a{{ license_status.expires_at }}</div>
-  {% if session.get('role') == 'admin' %}<a href=\"{{ url_for('license_page') }}\" class=\"btn btn-sm btn-outline-warning\"><i class=\"fas fa-key me-1\"></i>\u66f4\u65b0\u6388\u6743</a>{% endif %}
+<div class="alert alert-warning d-flex justify-content-between align-items-center">
+  <div>
+    <strong>系统授权提醒：</strong>
+    当前授权剩余 {{ license_status.remaining_days }} 天，到期日期：{{ license_status.expires_at }}。
+  </div>
+  {% if session.get('role') == 'admin' %}
+  <a href="{{ url_for('license_page') }}" class="btn btn-sm btn-outline-dark">更新授权</a>
+  {% endif %}
 </div>
 {% endif %}
 
@@ -355,15 +165,7 @@
 </div>
 </div>
 </div>
-<script src=\"{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}\"></script>
-<script>
-// \u9875\u9762\u52a0\u8f7d\u5b8c\u6210\u540e\u79fb\u9664\u52a8\u753b\u963b\u585e
-window.addEventListener('load', function() {
-    document.querySelectorAll('.content > *').forEach(function(el, i) {
-        el.style.animationDelay = (i * 0.05) + 's';
-    });
-});
-</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
