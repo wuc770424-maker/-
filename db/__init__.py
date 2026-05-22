@@ -5,6 +5,7 @@ db.py - 数据库连接管理模块
 
 import sqlite3
 import os
+import time
 from flask import g, current_app
 
 
@@ -51,6 +52,39 @@ def get_db_direct(db_path='cases.db'):
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA foreign_keys=ON")
     return db
+
+
+def retry_db(max_retries=3):
+    """
+    装饰器：数据库写入操作重试机制
+    当遇到 'database is locked' 错误时自动重试
+    用法：
+        @retry_db()
+        def my_write_function():
+            db = get_db()
+            db.execute(...)
+            db.commit()
+    """
+    import functools
+    import time
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            last_error = None
+            for attempt in range(max_retries):
+                try:
+                    return func(*args, **kwargs)
+                except sqlite3.OperationalError as e:
+                    if 'database is locked' in str(e) and attempt < max_retries - 1:
+                        time.sleep(0.5 * (attempt + 1))
+                        last_error = e
+                        continue
+                    raise
+                except Exception:
+                    raise
+            raise last_error
+        return wrapper
+    return decorator
 
 
 def close_db(error=None):

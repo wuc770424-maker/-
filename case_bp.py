@@ -200,7 +200,6 @@ def search_export():
 
     db = get_db()
     rows = db.execute(sql, params).fetchall()
-    db.close()
 
     from openpyxl import Workbook
     from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
