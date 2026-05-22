@@ -1,0 +1,73 @@
+﻿================================================================
+  江汉区交通大队案件管理系统 - 新电脑部署说明
+================================================================
+
+一、所需软件
+
+  1. Python 3.11+ (64位)
+     下载地址：https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe
+     安装时务必勾选 "Add Python to PATH"
+
+  2. （可选）SQLite数据库查看工具 - DB Browser for SQLite
+     https://sqlitebrowser.org/
+
+
+二、部署步骤
+
+  1. 将 F:\case1.6 整个文件夹拷贝到新电脑（如 D:\case1.6）
+
+  2. 安装 Python 3.11+（已安装可跳过）
+
+  3. 进入 soft 目录，双击运行 install.bat
+     脚本会自动安装所需的 Python 依赖包并创建桌面快捷方式
+
+     或手动执行：
+       cd soft
+       pip install --no-index --find-links=. -r requirements.txt
+
+  4. 双击 start_case1_6.bat 启动系统
+
+  5. 浏览器访问 http://127.0.0.1:5000
+
+     默认管理员账号：admin / 123456
+
+
+三、离线部署说明
+
+  soft 目录内包含所有 Python 依赖包的 .whl 文件，
+  新电脑即使没有外网也能通过 install.bat 完成安装。
+
+  Python 安装包因体积较大（约25MB），
+  需要在有网的电脑上提前下载好拷贝过来。
+
+
+四、目录结构说明
+
+  F:\case1.6\
+    ├── app.py                 # 主程序
+    ├── start_case1_6.bat      # 启动脚本
+    ├── cases.db               # 数据库文件（需备份）
+    ├── soft\                  # 部署工具
+    │   ├── install.bat        # 一键安装脚本
+    │   ├── requirements.txt   # 依赖清单
+    │   ├── *.whl              # 离线依赖包
+    │   └── 部署说明.txt        # 本说明文件
+    ├── tools\                 # 工具脚本
+    │   └── auto_backup.py     # 自动备份脚本
+    ├── backups\               # 备份目录
+    ├── templates\             # 页面模板
+    └── static\                # 静态资源
+
+
+五、常见问题
+
+  Q: 启动后报 "Python 不是内部或外部命令"
+  A: 未安装 Python 或未勾选 "Add Python to PATH"，重新安装并勾选
+
+  Q: 端口被占用
+  A: 修改 app.py 中的 port=5000 为其他端口
+
+  Q: 如何备份数据库
+  A: 直接复制 cases.db 文件，或运行 tools\auto_backup.py
+
+================================================================
