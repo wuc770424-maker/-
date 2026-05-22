@@ -1,309 +1,77 @@
-﻿{% extends "base.html" %}
-{% block title %}警情对账 - 江汉区交通大队案件管理系统{% endblock %}
+{% extends "base.html" %}
+{% block title %}???? - ?????????????{% endblock %}
 {% block content %}
-<h4>⚖️ 警情总量对账</h4>
-<p class="text-muted">对比接警数量与案件办结数量，及时发现差异。点击差异数可查看具体接警单。</p>
+<style>
+    .unit-col { min-width: 140px; text-align: center; }
+    .unit-col .num { font-size: 18px; font-weight: 700; }
+    .unit-col .label { font-size: 11px; color: #888; }
+    .unit-col .diff-pos { color: #dc3545; }
+    .unit-col .diff-zero { color: #28a745; }
+    .header-unit {
+        background: linear-gradient(135deg, #1a1a2e, #16213e);
+        color: #fff; padding: 10px 8px; border-radius: 8px;
+        font-weight: 600; font-size: 14px; text-align: center;
+    }
+    .summary-row { background: rgba(79,172,254,0.05); font-weight: 600; }
+</style>
 
-<!-- 流程图 -->
-<div class="card mb-3">
-  <div class="card-header d-flex justify-content-between align-items-center" style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#flowChartCollapse">
-    <span>📋 案件流转流程图（点击展开/收起）</span>
-    <span class="small text-muted">快速定位卡点环节 → 判断找指挥中心还是办案组</span>
-  </div>
-  <div class="collapse show" id="flowChartCollapse">
-    <div class="card-body">
-      <div class="d-flex align-items-center flex-nowrap" style="overflow-x:auto; gap:8px;">
+<h4><i class="fas fa-scale-balanced me-2"></i>????</h4>
+<p class="text-muted">????????????????????</p>
 
-        <!-- 节点1：接警录入 -->
-        <div class="text-center" style="min-width:170px;">
-          <div class="border rounded p-3" style="border:2px solid #0d6efd !important;">
-            <div class="fw-bold text-primary" style="font-size:16px;">① 接警录入</div>
-            <div class="text-muted" style="font-size:12px;">指挥中心录入接警单</div>
-            <hr class="my-1">
-            <div class="text-danger" style="font-size:12px;">⚠ 接警单未录入</div>
-            <div class="badge mt-2" style="font-size:12px; background:#0d6efd;">找指挥中心</div>
-          </div>
-        </div>
-
-        <div class="text-muted fw-bold" style="font-size:24px;">→</div>
-
-        <!-- 节点2：派发 -->
-        <div class="text-center" style="min-width:170px;">
-          <div class="border rounded p-3" style="border:2px solid #0d6efd !important;">
-            <div class="fw-bold text-primary" style="font-size:16px;">② 派发</div>
-            <div class="text-muted" style="font-size:12px;">状态：pending→已派单位</div>
-            <hr class="my-1">
-            <div class="text-danger" style="font-size:12px;">⚠ 停留在待派发</div>
-            <div class="badge mt-2" style="font-size:12px; background:#0d6efd;">找指挥中心</div>
-          </div>
-        </div>
-
-        <div class="text-muted fw-bold" style="font-size:24px;">→</div>
-
-        <!-- 节点3：接单 -->
-        <div class="text-center" style="min-width:170px;">
-          <div class="border rounded p-3" style="border:2px solid #6f42c1 !important;">
-            <div class="fw-bold" style="color:#6f42c1; font-size:16px;">③ 接单</div>
-            <div class="text-muted" style="font-size:12px;">状态：已派→已接单</div>
-            <hr class="my-1">
-            <div class="text-danger" style="font-size:12px;">⚠ 已派但未接单</div>
-            <div class="badge mt-2" style="font-size:12px; background:#6f42c1;">找办案组调度</div>
-          </div>
-        </div>
-
-        <div class="text-muted fw-bold" style="font-size:24px;">→</div>
-
-        <!-- 节点4：录入案件 -->
-        <div class="text-center" style="min-width:170px;">
-          <div class="border rounded p-3" style="border:2px solid #6f42c1 !important;">
-            <div class="fw-bold" style="color:#6f42c1; font-size:16px;">④ 录入案件</div>
-            <div class="text-muted" style="font-size:12px;">状态：已接单→已立案</div>
-            <hr class="my-1">
-            <div class="text-danger" style="font-size:12px;">⚠ 已接单未建案</div>
-            <div class="badge mt-2" style="font-size:12px; background:#6f42c1;">找办案组</div>
-          </div>
-        </div>
-
-        <div class="text-muted fw-bold" style="font-size:24px;">→</div>
-
-        <!-- 节点5：调查处理 -->
-        <div class="text-center" style="min-width:170px;">
-          <div class="border rounded p-3" style="border:2px solid #fd7e14 !important;">
-            <div class="fw-bold" style="color:#fd7e14; font-size:16px;">⑤ 调查处理</div>
-            <div class="text-muted" style="font-size:12px;">状态：case_status=调查中</div>
-            <hr class="my-1">
-            <div class="text-danger" style="font-size:12px;">⚠ 案件长期调查中</div>
-            <div class="badge mt-2" style="font-size:12px; background:#fd7e14;">找办案组</div>
-          </div>
-        </div>
-
-        <div class="text-muted fw-bold" style="font-size:24px;">→</div>
-
-        <!-- 节点6：定责 -->
-        <div class="text-center" style="min-width:170px;">
-          <div class="border rounded p-3" style="border:2px solid #198754 !important;">
-            <div class="fw-bold text-success" style="font-size:16px;">⑥ 定责</div>
-            <div class="text-muted" style="font-size:12px;">状态：case_status=已定责</div>
-            <hr class="my-1">
-            <div class="text-danger" style="font-size:12px;">⚠ 已调查未定责</div>
-            <div class="badge bg-success mt-2" style="font-size:12px;">找办案组</div>
-          </div>
-        </div>
-
-        <div class="text-muted fw-bold" style="font-size:24px;">→</div>
-
-        <!-- 节点7：结案 -->
-        <div class="text-center" style="min-width:170px;">
-          <div class="border rounded p-3" style="border:2px solid #198754 !important;">
-            <div class="fw-bold text-success" style="font-size:16px;">⑦ 结案</div>
-            <div class="text-muted" style="font-size:12px;">状态：case_status=已结案</div>
-            <hr class="my-1">
-            <div class="text-danger" style="font-size:12px;">⚠ 已定责未结案</div>
-            <div class="badge bg-success mt-2" style="font-size:12px;">找办案组</div>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- 图例 -->
-      <div class="mt-3 pt-2 border-top" style="font-size:14px;">
-        <span class="badge me-2" style="background:#0d6efd; font-size:13px;">蓝色：指挥中心负责</span>
-        <span class="badge me-2" style="background:#6f42c1; font-size:13px;">紫色：办案组调度负责</span>
-        <span class="badge me-2" style="background:#fd7e14; font-size:13px;">橙色：办案组负责</span>
-        <span class="badge bg-success me-2" style="font-size:13px;">绿色：结案环节</span>
-        <span class="text-muted ms-2" style="font-size:13px;">💡 对账发现差异 → 点击差异数查看接警单状态 → 对照此图判断卡点 → 找对应负责人</span>
-      </div>
-    </div>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <a href="{{ url_for('''reconcile.reconcile_index''''', dim='''day''''') }}" class="btn btn-sm {{ 'btn-primary' if dim=='''day''' else 'btn-outline-primary' }} me-1">?30?</a>
+    <a href="{{ url_for('''reconcile.reconcile_index''''', dim='''15d''''') }}" class="btn btn-sm {{ 'btn-primary' if dim=='''15d''' else 'btn-outline-primary' }} me-1">?15?</a>
+    <a href="{{ url_for('''reconcile.reconcile_index''''', dim='''week''''') }}" class="btn btn-sm {{ 'btn-primary' if dim=='''week''' else 'btn-outline-primary' }}">?7?</a>
   </div>
 </div>
 
-<!-- 维度切换 -->
-<div class="mb-3">
-  <a href="?dim=week" class="btn btn-sm {% if dim=='week' %}btn-primary{% else %}btn-outline-primary{% endif %}">近一周</a>
-  <a href="?dim=15d" class="btn btn-sm {% if dim=='15d' %}btn-primary{% else %}btn-outline-primary{% endif %}">近15天</a>
-  <a href="?dim=day" class="btn btn-sm {% if dim=='day' %}btn-primary{% else %}btn-outline-primary{% endif %}">近30天</a>
-</div>
-
-<div class="table-responsive">
-<table class="table table-bordered table-hover">
-  <thead class="table-dark text-center">
-    <tr>
-      <th rowspan="2">时间段</th>
-      <th colspan="5" class="bg-danger">事故队案件对账</th>
-      <th rowspan="2">调度员<br>接警数</th>
-      <th rowspan="2">各组建案<br>/ 结案</th>
-    </tr>
-    <tr>
-      <th class="bg-danger bg-opacity-10" style="color:#000">接警</th>
-      <th class="bg-warning bg-opacity-10" style="color:#000">派警</th>
-      <th class="bg-info bg-opacity-10" style="color:#000">建案</th>
-      <th class="bg-success bg-opacity-10" style="color:#000">结案</th>
-      <th class="bg-danger bg-opacity-25" style="color:#000">差异</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for row in rows %}
-  <tr class="text-center">
-    <td class="text-start fw-bold">{{ row.period }}</td>
-    <td>{{ row.cmd_recv }}</td>
-    <td>{{ row.cmd_dispatched }}</td>
-    <td>{{ row.cmd_built }}</td>
-    <td>{{ row.cmd_closed }}</td>
-    <td class="{% if row.cmd_diff > 0 %}table-danger fw-bold{% elif row.cmd_diff == 0 %}table-success{% endif %}">
-      {% if row.cmd_diff > 0 %}
-        <a href="#" class="text-danger text-decoration-none" data-bs-toggle="modal" data-bs-target="#cmdModal{{ loop.index }}">
-          ⚠️ +{{ row.cmd_diff }}
-        </a>
-      {% elif row.cmd_diff == 0 %}
-        ✅ 0
-      {% endif %}
-    </td>
-    <!-- 调度员派发 -->
-    <td class="text-start" style="font-size:12px; line-height:1.3; white-space:nowrap;">
-      {% if row.dispatcher_stats %}
-        {% for d in row.dispatcher_stats[:5] %}
-          <span class="d-block">{{ d.name }}: {{ d.cnt }}</span>
-        {% endfor %}
-        {% if row.dispatcher_stats|length > 5 %}
-          <span class="text-muted">+{{ row.dispatcher_stats|length - 5 }}人</span>
-        {% endif %}
-      {% else %}<span class="text-muted">—</span>{% endif %}
-    </td>
-    <!-- 各组建案/结案 -->
-    <td class="text-start" style="font-size:12px; line-height:1.3; white-space:nowrap;">
-      {% for u in row.unit_stats %}
-        {% if u.created > 0 or u.closed > 0 %}
-        <span class="d-block">{{ u.unit.replace('办案','') }}: 建{{ u.created }} 结{{ u.closed }}</span>
-        {% endif %}
-      {% endfor %}
-    </td>
-  </tr>
-  {% else %}
-  <tr><td colspan="8" class="text-center text-muted">暂无数据</td></tr>
-  {% endfor %}
-  </tbody>
-  <tfoot class="table-secondary fw-bold text-center">
-    <tr>
-      <td>合计</td>
-      <td>{{ rows|sum(attribute='cmd_recv') }}</td>
-      <td>{{ rows|sum(attribute='cmd_dispatched') }}</td>
-      <td>{{ rows|sum(attribute='cmd_built') }}</td>
-      <td>{{ rows|sum(attribute='cmd_closed') }}</td>
-      <td>{{ rows|sum(attribute='cmd_diff') }}</td>
-      <td colspan="2" class="text-muted small">—</td>
-    </tr>
-  </tfoot>
-</table>
-</div>
-
-<!-- 指挥平台差异详情弹窗 -->
-{% for row in rows %}
-{% if row.cmd_diff > 0 %}
-<div class="modal fade" id="cmdModal{{ loop.index }}" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header bg-danger text-white">
-        <h6 class="modal-title">⚠️ 案件派发与建案差异表 — {{ row.period }}</h6>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body">
-        {% if row.cmd_pending %}
-        <div class="table-responsive">
-        <table class="table table-sm table-hover table-bordered">
-          <thead class="table-light"><tr>
-            <th style="width:10%">接警单号</th>
-            <th style="width:12%">接警时间</th>
-            <th style="width:18%">地点</th>
-            <th style="width:8%">类型</th>
-            <th style="width:8%">当前状态</th>
-            <th style="width:10%">办案人员</th>
-            <th style="width:14%">分析</th>
-            <th style="width:10%">派单时长</th>
-            <th style="width:8%">操作</th>
-          </tr></thead>
-      <tbody>
-            {% for inc in row.cmd_pending %}
-            <tr>
-              <td class="fw-bold">{{ inc.incident_number }}</td>
-              <td>{{ inc.received_at.replace('T', ' ')[:19] if inc.received_at else '-' }}</td>
-              <td>{{ inc.location or '-' }}</td>
-              <td>
-                {% set type_labels = {
-                  'collision':'碰撞事故','property_damage':'财产损失事故','injury':'伤人事故','fatality':'死亡事故',
-                  'multi_vehicle':'多车碰撞事故','single_vehicle':'单车事故','pedestrian':'行人事故',
-                  'hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故','ebike':'电动车事故',
-                  'unknown':'未知类型'
-                } %}
-                {{ type_labels.get(inc.incident_type, inc.incident_type or '-') }}
-              </td>
-              <td>
-                {% if inc.status == 'pending' %}<span class="badge bg-warning text-dark">待派发</span>
-                {% elif inc.status == 'unit_assigned' %}<span class="badge bg-info">已派单位</span>
-                {% elif inc.status == 'dispatched' %}<span class="badge bg-primary">已派民警</span>
-                {% elif inc.status == 'accepted' %}<span class="badge bg-success">已接单</span>
-                {% elif inc.status == 'case_created' %}<span class="badge bg-secondary">已立案</span>
-                {% elif inc.status == 'returned' %}<span class="badge bg-danger">已退回</span>
-                {% elif inc.status == 'forwarded' %}<span class="badge bg-dark">已转发</span>
-                {% else %}<span class="badge bg-light text-dark">{{ inc.status }}</span>
-                {% endif %}
-              </td>
-              <td>{% if inc.status in ('dispatched','accepted','case_created') %}{{ inc.dispatched_group_name or '-' }}{% else %}<span class="text-muted">未派发</span>{% endif %}</td>
-              <td>
-                {% if inc.status == 'pending' or inc.status == 'unit_assigned' %}
-                  <span class="badge bg-warning text-dark">未派发</span>
-                  <div class="small text-muted mt-1">尚未派给任何办案组</div>
-                {% elif inc.status == 'dispatched' %}
-                  <span class="badge bg-info">已派发未接单</span>
-                  <div class="small text-muted mt-1">已派给 <strong>{{ inc.dispatched_group_name or '未知' }}</strong>（办案组：{% if inc.status in ('dispatched','accepted','case_created') %}{{ inc.dispatched_group_name or '-' }}{% else %}未派发{% endif %}），尚未接单</div>
-                {% elif inc.status in ('accepted', 'case_created') %}
-                  <span class="badge bg-danger">已接单未建案</span>
-                  <div class="small text-muted mt-1">{{ inc.dispatched_group_name or '办案组' }}（办案组：{% if inc.status in ('dispatched','accepted','case_created') %}{{ inc.dispatched_group_name or '-' }}{% else %}未派发{% endif %}）已接单，但尚未创建案件</div>
-                {% elif inc.status == 'returned' %}
-                  <span class="badge bg-danger">已退回</span>
-                  <div class="small text-muted mt-1">由 <strong>{{ inc.dispatched_group_name or '办案组' }}</strong>（办案组：{% if inc.status in ('dispatched','accepted','case_created') %}{{ inc.dispatched_group_name or '-' }}{% else %}未派发{% endif %}）退回，需重新处理</div>
-                {% else %}
-                  <span class="badge bg-secondary">{{ inc.status }}</span>
-                {% endif %}
-              </td>
-              <td>
-                {% if inc.dispatch_duration is not none %}
-                  {% if inc.dispatch_duration < 1 %}<span class="badge bg-success">&lt;1小时</span>
-                  {% elif inc.dispatch_duration < 24 %}<span class="badge bg-warning text-dark">{{ inc.dispatch_duration | int }}小时</span>
-                  {% else %}<span class="badge bg-danger">{{ (inc.dispatch_duration // 24) | int }}天{{ (inc.dispatch_duration % 24) | int }}小时</span>
-                  {% endif %}
-                {% else %}-
-                {% endif %}
-              </td>
-              <td>
-                <a href="{{ url_for('incident.incident_list') }}?source=command&status={{ inc.status }}" target="_blank" class="btn btn-sm btn-outline-primary">查看</a>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        </div>
-        <div class="alert alert-warning mt-2 mb-0">
-          <strong>排查建议：</strong>
-          以上接警单尚未建立对应案件，请检查是否漏建案件，或接警单状态是否正常推进。
-        </div>
-        {% else %}
-        <div class="alert alert-info mb-0">该周期内无具体差异接警单（可能已建案但建案时间不在此周期）。</div>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-</div>
-{% endif %}
+<div class="card">
+  <div class="card-body p-0">
+    <table class="table table-striped mb-0">
+      <thead>
+        <tr><th>??</th>
+{% for unit in all_units %}
+          <th class="header-unit">{{ unit }}</th>
 {% endfor %}
+        </tr>
+        <tr class="table-light">
+          <th></th>
+{% for unit in all_units %}
+          <th>??/??/??/??</th>
+{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+{% for row in rows %}
+        <tr>
+          <td class="fw-bold">{{ row.period }}</td>
+{% for unit in all_units %}
+{% set u = row.units[unit] %}
+          <td class="unit-col">
+            <span class="num text-primary">{{ u.dispatched }}</span>
+            <span class="text-muted">/</span>
+            <span class="num text-success">{{ u.closed }}</span>
+            <span class="text-muted">/</span>
+            <span class="num text-warning">{{ u.transferred }}</span>
+            <span class="text-muted">/</span>
+            <span class="num {{ '''diff-pos''' if u.diff > 0 else '''diff-zero''' }}">{{ u.diff }}</span>
+          </td>
+{% endfor %}
+        </tr>
+{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 
-<div class="alert alert-light border mt-3">
-  <strong>说明：</strong>
-  <ul class="mb-0">
-    <li>差异 = 接警数 - 建案数，正数表示有接警未建案</li>
-    <li><span class="badge bg-danger">红色</span>：存在未建案的接警单，点击差异数可查看具体接警单及当前状态</li>
-    <li>通过接警单「当前状态」可判断卡在哪一步（如：待派发→未派单位，已派民警但未接单→民警未操作）</li>
-    <li><span class="badge bg-success">绿色</span>：接警与建案数量一致，对账平衡</li>
-  </ul>
+<div class="alert alert-info mt-3">
+  <i class="fas fa-info-circle me-2"></i>
+  <strong>???</strong>
+  ???=???????????????
+  ???=???????????
+  ???=?????????????
+  ??=???-???(????????)?
+  ???????=??/?????????
 </div>
 {% endblock %}
-
