@@ -1,10 +1,11 @@
 # system - 系统设置蓝图
-from flask import Blueprint, render_template, request, redirect, url_for, session, flash, jsonify, send_file, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, session, flash, jsonify, send_file, current_app, abort
 from db import get_db
 from auth import require_role, can_edit_case, is_case_group_officer
 import datetime
 import re
 import json
+import zipfile
 import sqlite3
 import os
 import license_control
@@ -486,6 +487,19 @@ def system_stats():
 
 # ==================== 系统设置 ====================
 
+@bp.route('/backup/download/<filename>')
+def backup_download(filename):
+    if not session.get('logged_in'):
+        return redirect(url_for('login'))
+    if not require_role(('admin',)):
+        return redirect(url_for('index'))
+    backup_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backups')
+    filepath = os.path.join(backup_dir, filename)
+    if '..' in filename or not os.path.exists(filepath):
+        abort(404)
+    return send_file(filepath, as_attachment=True)
+
+
 @bp.route('/system_settings', methods=['GET', 'POST'])
 def system_settings():
     """系统设置页面"""
@@ -503,18 +517,29 @@ def system_settings():
         action = request.form.get('action', '')
 
         if action == 'backup':
-            # 备份数据库
-            import shutil
+            # 完整备份（数据库 + 上传文件）
+            import zipfile
             from datetime import datetime
-            backup_dir = os.path.join(current_app.instance_path or '.', 'backups')
+            backup_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backups')
             os.makedirs(backup_dir, exist_ok=True)
             ts = datetime.now().strftime('%Y%m%d_%H%M%S')
-            backup_path = os.path.join(backup_dir, f'backup_{ts}.db')
-            shutil.copy2('cases.db', backup_path)
+            backup_file = os.path.join(backup_dir, f'backup_{ts}.zip')
+            
+            with zipfile.ZipFile(backup_file, 'w', zipfile.ZIP_DEFLATED) as zf:
+                # 数据库
+                if os.path.exists('cases.db'):
+                    zf.write('cases.db')
+                # 上传文件
+                if os.path.exists('uploads'):
+                    for root, dirs, files in os.walk('uploads'):
+                        for fn in files:
+                            fp = os.path.join(root, fn)
+                            zf.write(fp, os.path.relpath(fp, '.'))
+            
             db.execute('INSERT INTO logs (user_id, action, message) VALUES (?,?,?)',
-                (session.get('user_id'), '数据备份', f'数据库备份: backup_{ts}.db'))
+                (session.get('user_id'), '数据备份', f'完整备份: backup_{ts}.zip'))
             db.commit()
-            msg = f'数据库已备份至：backups/backup_{ts}.db'
+            msg = f'完整备份已创建：backups/backup_{ts}.zip'
             msg_type = 'success'
 
         elif action == 'transfer':
@@ -600,7 +625,7 @@ def system_settings():
     ).fetchall()
 
     # 备份文件列表
-    backup_dir = os.path.join(current_app.instance_path or '.', 'backups')
+    backup_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backups')
     backups = []
     if os.path.exists(backup_dir):
         backups = sorted(os.listdir(backup_dir), reverse=True)

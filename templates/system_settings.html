@@ -175,21 +175,29 @@
     <div class="card mb-3">
       <div class="card-header">数据备份</div>
       <div class="card-body">
-        <p class="text-muted small">备份当前数据库文件（cases.db），备份文件保存在 backups/ 目录。</p>
-        <form method="POST" class="d-flex align-items-center gap-2">
+        <p class="text-muted small">完整备份（数据库 + 上传文件），打包为 zip 保存在 backups/ 目录。</p>
+        <form method="POST" class="d-flex align-items-center gap-2 mb-2">
           <input type="hidden" name="action" value="backup">
-          <button type="submit" class="btn btn-success btn-sm">立即备份</button>
+          <button type="submit" class="btn btn-success btn-sm">📦 立即备份</button>
         </form>
         {% if backups %}
         <div class="mt-2">
-          <div class="fw-bold small mb-1">已有备份文件：</div>
-          <div class="border rounded p-2 bg-light" style="max-height:120px; overflow-y:auto;">
+          <div class="fw-bold small mb-1">已有备份文件（点击下载）：</div>
+          <div class="border rounded p-2 bg-light" style="max-height:150px; overflow-y:auto;">
             {% for b in backups %}
-            <div class="small">{{ b }}</div>
+            <div class="small">
+              <a href="{{ url_for('system.backup_download', filename=b) }}" class="text-decoration-none">📁 {{ b }}</a>
+            </div>
             {% endfor %}
           </div>
         </div>
         {% endif %}
+        <hr class="my-2">
+        <div class="small text-muted">
+          <strong>定时自动备份设置：</strong><br>
+          以管理员身份运行 <code>tools/install_backup_task.bat</code>，即可每天凌晨2点自动备份。<br>
+          或手动执行：<code>python tools/auto_backup.py</code>
+        </div>
       </div>
     </div>
 
