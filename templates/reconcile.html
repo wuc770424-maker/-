@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}???? - ?????????????{% endblock %}
+{% block title %}警情对账 - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
 <style>
-    .unit-col { min-width: 140px; text-align: center; }
-    .unit-col .num { font-size: 18px; font-weight: 700; }
+    .unit-col { min-width: 130px; text-align: center; }
+    .unit-col .num { font-size: 17px; font-weight: 700; }
     .unit-col .label { font-size: 11px; color: #888; }
     .unit-col .diff-pos { color: #dc3545; }
     .unit-col .diff-zero { color: #28a745; }
@@ -12,17 +12,16 @@
         color: #fff; padding: 10px 8px; border-radius: 8px;
         font-weight: 600; font-size: 14px; text-align: center;
     }
-    .summary-row { background: rgba(79,172,254,0.05); font-weight: 600; }
 </style>
 
-<h4><i class="fas fa-scale-balanced me-2"></i>????</h4>
-<p class="text-muted">????????????????????</p>
+<h4><i class="fas fa-scale-balanced me-2"></i>警情对账</h4>
+<p class="text-muted">指挥中心每日派发、结案、中队转事故队统计</p>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
-    <a href="{{ url_for('''reconcile.reconcile_index''''', dim='''day''''') }}" class="btn btn-sm {{ 'btn-primary' if dim=='''day''' else 'btn-outline-primary' }} me-1">?30?</a>
-    <a href="{{ url_for('''reconcile.reconcile_index''''', dim='''15d''''') }}" class="btn btn-sm {{ 'btn-primary' if dim=='''15d''' else 'btn-outline-primary' }} me-1">?15?</a>
-    <a href="{{ url_for('''reconcile.reconcile_index''''', dim='''week''''') }}" class="btn btn-sm {{ 'btn-primary' if dim=='''week''' else 'btn-outline-primary' }}">?7?</a>
+    <a href="{{ url_for('reconcile.reconcile_index', dim='day') }}" class="btn btn-sm {{ 'btn-primary' if dim=='day' else 'btn-outline-primary' }} me-1">近30天</a>
+    <a href="{{ url_for('reconcile.reconcile_index', dim='15d') }}" class="btn btn-sm {{ 'btn-primary' if dim=='15d' else 'btn-outline-primary' }} me-1">近15天</a>
+    <a href="{{ url_for('reconcile.reconcile_index', dim='week') }}" class="btn btn-sm {{ 'btn-primary' if dim=='week' else 'btn-outline-primary' }}">近7天</a>
   </div>
 </div>
 
@@ -30,7 +29,7 @@
   <div class="card-body p-0">
     <table class="table table-striped mb-0">
       <thead>
-        <tr><th>??</th>
+        <tr><th style="width:65px;">日期</th>
 {% for unit in all_units %}
           <th class="header-unit">{{ unit }}</th>
 {% endfor %}
@@ -38,7 +37,7 @@
         <tr class="table-light">
           <th></th>
 {% for unit in all_units %}
-          <th>??/??/??/??</th>
+          <th>派发/结案/转出/差异</th>
 {% endfor %}
         </tr>
       </thead>
@@ -55,7 +54,7 @@
             <span class="text-muted">/</span>
             <span class="num text-warning">{{ u.transferred }}</span>
             <span class="text-muted">/</span>
-            <span class="num {{ '''diff-pos''' if u.diff > 0 else '''diff-zero''' }}">{{ u.diff }}</span>
+            <span class="num {{ 'diff-pos' if u.diff > 0 else 'diff-zero' }}">{{ u.diff }}</span>
           </td>
 {% endfor %}
         </tr>
@@ -67,11 +66,11 @@
 
 <div class="alert alert-info mt-3">
   <i class="fas fa-info-circle me-2"></i>
-  <strong>???</strong>
-  ???=???????????????
-  ???=???????????
-  ???=?????????????
-  ??=???-???(????????)?
-  ???????=??/?????????
+  <strong>说明：</strong>
+  派发数=指挥中心派给该单位的接警单数，
+  结案数=该单位已结案的案件数，
+  转出数=该单位转给事故队的案件数，
+  差异=派发数-结案数(正数表示有未结案)。
+  事故队的转出列=中队/机动队转入的数量。
 </div>
 {% endblock %}
