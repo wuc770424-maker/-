@@ -5,7 +5,7 @@
     .big-stat {
         background: #fff;
         border-radius: 16px;
-        padding: 20px 16px;
+        padding: 24px 16px;
         text-align: center;
         box-shadow: 0 4px 20px rgba(0,0,0,0.06);
         border: 1px solid rgba(0,0,0,0.04);
@@ -13,120 +13,129 @@
     }
     .big-stat:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(0,0,0,0.1); }
     .big-stat .icon {
-        width: 48px; height: 48px; border-radius: 14px;
+        width: 52px; height: 52px; border-radius: 16px;
         display: flex; align-items: center; justify-content: center;
-        font-size: 22px; margin: 0 auto 10px; color: #fff;
+        font-size: 24px; margin: 0 auto 12px; color: #fff;
     }
-    .big-stat .number { font-size: 36px; font-weight: 800; color: #1a1a2e; line-height: 1.2; }
-    .big-stat .label { font-size: 13px; color: #888; margin-top: 4px; }
+    .big-stat .number { font-size: 42px; font-weight: 800; color: #1a1a2e; line-height: 1.1; }
+    .big-stat .label { font-size: 14px; color: #888; margin-top: 6px; }
     
     .unit-row {
         display: flex;
         align-items: center;
-        padding: 12px 16px;
+        padding: 14px 16px;
         border-bottom: 1px solid #f0f0f0;
-        transition: all 0.2s ease;
     }
     .unit-row:last-child { border-bottom: none; }
-    .unit-row:hover { background: rgba(79,172,254,0.03); }
     .unit-name {
         font-weight: 600;
-        font-size: 15px;
+        font-size: 16px;
         min-width: 80px;
     }
     .unit-bar {
         flex: 1;
-        height: 28px;
+        height: 32px;
         background: #f0f2f5;
-        border-radius: 14px;
+        border-radius: 16px;
         overflow: hidden;
         position: relative;
         margin: 0 16px;
     }
     .unit-bar .fill {
         height: 100%;
-        border-radius: 14px;
+        border-radius: 16px;
         transition: width 1s ease;
         display: flex;
         align-items: center;
         justify-content: flex-end;
-        padding-right: 10px;
-        font-size: 12px;
-        font-weight: 600;
+        padding-right: 12px;
+        font-size: 13px;
+        font-weight: 700;
         color: #fff;
-        min-width: 30px;
+        min-width: 36px;
     }
     .unit-numbers {
-        font-size: 15px;
-        font-weight: 600;
-        min-width: 80px;
+        font-size: 18px;
+        font-weight: 700;
+        min-width: 90px;
         text-align: right;
     }
-    .unit-numbers .closed { color: #28a745; margin-left: 8px; }
-    .date-label {
-        font-size: 16px;
+    .unit-numbers .closed { color: #28a745; margin-left: 10px; }
+    
+    .date-nav {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .date-nav .date-input { width: 160px; }
+    .date-nav .nav-btn {
+        width: 38px; height: 38px;
+        border-radius: 10px;
+        border: 1px solid #dee2e6;
+        background: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .date-nav .nav-btn:hover { background: #f0f2f5; border-color: #4facfe; color: #4facfe; }
+    .date-nav .date-display {
+        font-size: 20px;
         font-weight: 700;
         color: #1a1a2e;
-        padding: 12px 0 8px;
-        border-bottom: 2px solid #e0e0e0;
-        margin-bottom: 12px;
+        min-width: 120px;
+        text-align: center;
     }
 </style>
 
-<h4><i class="fas fa-scale-balanced me-2"></i>警情对账</h4>
-<p class="text-muted">指挥中心每日接警、派发、各中队接单及现场结案统计</p>
-
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-start flex-wrap mb-3">
   <div>
-    <a href="{{ url_for('reconcile.reconcile_index', dim='day') }}" class="btn btn-sm {{ 'btn-primary' if dim=='day' else 'btn-outline-primary' }} me-1">近30天</a>
-    <a href="{{ url_for('reconcile.reconcile_index', dim='15d') }}" class="btn btn-sm {{ 'btn-primary' if dim=='15d' else 'btn-outline-primary' }} me-1">近15天</a>
-    <a href="{{ url_for('reconcile.reconcile_index', dim='week') }}" class="btn btn-sm {{ 'btn-primary' if dim=='week' else 'btn-outline-primary' }}">近7天</a>
+    <h4><i class="fas fa-scale-balanced me-2"></i>警情对账</h4>
+    <p class="text-muted mb-0">指挥中心每日接警、派发、各中队接单及现场结案统计</p>
   </div>
+  <form method="get" class="date-nav mt-2 mt-md-0">
+    <a href="?date={{ prev_date }}" class="nav-btn"><i class="fas fa-chevron-left"></i></a>
+    <input type="date" name="date" class="form-control date-input" value="{{ date_str }}" onchange="this.form.submit()">
+    <a href="?date={{ next_date }}" class="nav-btn {{ 'disabled' if is_today else '' }}"><i class="fas fa-chevron-right"></i></a>
+  </form>
 </div>
 
-{% for row in rows %}
-<div class="card mb-4">
+<div class="card">
   <div class="card-body">
-    <div class="date-label">{{ row.period }}</div>
-    
-    <!-- 顶部大数字 -->
     <div class="row g-3 mb-4">
       <div class="col-md-4">
         <div class="big-stat">
           <div class="icon" style="background:linear-gradient(135deg,#4facfe,#00f2fe);"><i class="fas fa-phone-alt"></i></div>
-          <div class="number">{{ row.total_recv }}</div>
+          <div class="number">{{ total_recv }}</div>
           <div class="label">当日接警数</div>
         </div>
       </div>
       <div class="col-md-4">
         <div class="big-stat">
           <div class="icon" style="background:linear-gradient(135deg,#43e97b,#38f9d7);"><i class="fas fa-paper-plane"></i></div>
-          <div class="number">{{ row.total_dispatched }}</div>
+          <div class="number">{{ total_dispatched }}</div>
           <div class="label">已派出</div>
         </div>
       </div>
       <div class="col-md-4">
         <div class="big-stat">
           <div class="icon" style="background:linear-gradient(135deg,#f6d365,#fda085);"><i class="fas fa-clock"></i></div>
-          <div class="number">{{ row.total_recv - row.total_dispatched }}</div>
+          <div class="number">{{ total_pending }}</div>
           <div class="label">待派出</div>
         </div>
       </div>
     </div>
 
-    <!-- 各单位接单+结案条形图 -->
     <div class="card bg-light border-0">
       <div class="card-body py-3">
-        <div class="fw-bold mb-2" style="font-size:14px;color:#555;"><i class="fas fa-building me-2"></i>各单位接单 / 现场结案</div>
-        {% for unit in all_units %}
-        {% set u = row.units[unit] %}
-        {% set max_val = row.units.values() | map(attribute='received') | max %}
-        {% set pct = (u.received / max_val * 100) if max_val > 0 else 0 %}
+        <div class="fw-bold mb-3" style="font-size:15px;color:#555;"><i class="fas fa-building me-2"></i>各单位接单 / 现场结案</div>
+        {% for u in unit_list %}
         <div class="unit-row">
-          <div class="unit-name">{{ unit }}</div>
+          <div class="unit-name">{{ u.name }}</div>
           <div class="unit-bar">
-            <div class="fill" style="width:{{ pct }}%;background:linear-gradient(90deg,#4facfe,#00f2fe);">
-              {% if pct > 20 %}{{ u.received }}{% endif %}
+            <div class="fill" style="width:{{ u.pct }}%;background:linear-gradient(90deg,#4facfe,#00f2fe);">
+              {% if u.pct > 15 %}{{ u.received }}{% endif %}
             </div>
           </div>
           <div class="unit-numbers">
@@ -140,14 +149,14 @@
 
   </div>
 </div>
-{% endfor %}
 
-<div class="alert alert-info mt-2">
+<div class="alert alert-info mt-3">
   <i class="fas fa-info-circle me-2"></i>
   <strong>说明：</strong>
-  当日接警数=指挥中心当天录入的接警单总数，
-  已派出=已派发给单位的接警单数，
-  各单位接单=该单位收到的派单数，
-  现场结案(绿色数字)=该单位已结案的案件数。
+  接警数=指挥中心当天录入的接警单，
+  已派出=已派发给单位的接警单，
+  各单位接单(蓝色)=该单位收到的派单，
+  现场结案(绿色)=该单位已结案的案件。
+  点击日期或左右箭头可切换日期查看。
 </div>
 {% endblock %}
