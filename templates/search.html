@@ -114,7 +114,7 @@
 <div class="card border-0 shadow-sm">
   <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
     <span>查询结果：共 <span class="text-primary fw-bold">{{ cases|length }}</span> 条记录</span>
-    <a href="{{ url_for('case.search_export', q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_vehicle_type=filters.vehicle_type, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}" class="btn btn-sm btn-success">📥 导出Excel</a>
+    <a href="{{ url_for('case.search_export', q_case_number=filters.case_number, q_location=filters.location, q_status=filters.status, q_type=filters.type, q_officer=filters.officer, q_vehicle=filters.vehicle, q_vehicle_type=filters.vehicle_type, q_settlement_number=filters.settlement_number, q_date_from=filters.date_from, q_date_to=filters.date_to, q_impounded=filters.impounded, q_party=filters.party) }}" class="btn btn-sm btn-success" target="_blank">📥 导出Excel</a>
   </div>
   <div class="card-body p-0">
     {% if cases %}

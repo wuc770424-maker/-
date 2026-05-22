@@ -14,7 +14,7 @@
   <a href="?dim=year" class="btn btn-sm {% if dim=='year' %}btn-primary{% else %}btn-outline-primary{% endif %} me-2">按年分析</a>
   <a href="?dim=month" class="btn btn-sm {% if dim=='month' %}btn-primary{% else %}btn-outline-primary{% endif %} me-2">按月分析</a>
   <a href="?dim=day" class="btn btn-sm {% if dim=='day' %}btn-primary{% else %}btn-outline-primary{% endif %}">按日分析</a>
-  <a href="{{ url_for('stats.analysis_export', start_date=start_date, end_date=end_date, dim=dim) }}" class="btn btn-sm btn-success ms-3">¡° 导出报告</a>
+  <a href="{{ url_for('stats.analysis_export', start_date=start_date, end_date=end_date, dim=dim) }}" class="btn btn-sm btn-success ms-3" target="_blank">¡° 导出报告</a>
 </div>
 
 <!-- 时间段筛选 -->

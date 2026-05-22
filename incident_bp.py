@@ -868,7 +868,7 @@ def reassign_incident(iid):
         officer = db.execute('SELECT username FROM users WHERE id=?', (int(new_officer_id),)).fetchone()
         officer_name = officer['username'] if officer else new_officer_id
         # 若未生成档案号，转派时自动补生成
-        if not inc.get('archive_no'):
+        if not inc['archive_no']:
             inc_data = db.execute('SELECT received_at FROM incidents WHERE id=?', (iid,)).fetchone()
             archive_no_val = gen_archive_no(inc_data['received_at']) if inc_data else gen_archive_no(None)
         else:
