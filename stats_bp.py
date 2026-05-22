@@ -480,7 +480,12 @@ def group_stats():
     all_groups = []
     if is_admin:
         all_groups = db.execute(
-            "SELECT DISTINCT unit FROM users WHERE unit LIKE '办案%' ORDER BY unit"
+            """SELECT DISTINCT unit FROM users WHERE unit LIKE '办案%' ORDER BY CASE unit
+            WHEN '一中队' THEN 1 WHEN '二中队' THEN 2 WHEN '三中队' THEN 3 WHEN '四中队' THEN 4
+            WHEN '机动队' THEN 5 WHEN '事故队' THEN 6
+            WHEN '办案一组' THEN 7 WHEN '办案二组' THEN 8 WHEN '办案三组' THEN 9 WHEN '办案四组' THEN 10
+            WHEN '办案五组' THEN 11 WHEN '办案六组' THEN 12 WHEN '办案七组' THEN 13 WHEN '办案八组' THEN 14
+            ELSE 99 END"""
         ).fetchall()
         all_groups = [g['unit'] for g in all_groups]
     

@@ -230,12 +230,22 @@
             <input type="hidden" id="dispatch-officer-id" name="officer_id" required>
             <input type="hidden" id="dispatch-unit-hidden" name="assigned_unit" required>
             <div id="dispatch-unit-panels">
-              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('办案') and unit_name not in ('1楼', '290室') %}
+              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('办案') and unit_name not in ('1楼', '290室', '待定') %}
               <div class="mb-2">
                 <div class="small fw-bold text-muted mb-1">{{ unit_name }}</div>
-                <div class="d-flex flex-wrap gap-1">
-                  {% for o in unit_officers %}
+                <div class="d-flex flex-wrap gap-1 mb-1">
+                  {% for o in unit_officers if o.role=='officer' %}
                   <button type="button" class="btn btn-sm btn-outline-primary officer-btn-dispatch"
+                    data-id="{{ o.id }}" data-unit="{{ unit_name }}" onclick="selectOfficerDispatch(this)">{{ o.username }}</button>
+                  {% endfor %}
+                  {% for o in unit_officers if o.role=='dispatcher' %}
+                  <button type="button" class="btn btn-sm btn-outline-primary officer-btn-dispatch"
+                    data-id="{{ o.id }}" data-unit="{{ unit_name }}" onclick="selectOfficerDispatch(this)">{{ o.username }}</button>
+                  {% endfor %}
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                  {% for o in unit_officers if o.role=='clerk' %}
+                  <button type="button" class="btn btn-sm btn-outline-secondary officer-btn-dispatch"
                     data-id="{{ o.id }}" data-unit="{{ unit_name }}" onclick="selectOfficerDispatch(this)">{{ o.username }}</button>
                   {% endfor %}
                 </div>
@@ -275,9 +285,19 @@
             <label class="form-label small">选择办案民警</label>
             <select name="officer_id" class="form-select" required>
               <option value="">-- 选择民警 --</option>
-              {% for o in officers %}
-              <option value="{{ o.id }}">{{ o.username }}</option>
+              <optgroup label="👮 民警">
+              {% for o in officers if o.role=='officer' %}
+              <option value="{{ o.id }}" class="text-primary">{{ o.username }}</option>
               {% endfor %}
+              {% for o in officers if o.role=='dispatcher' %}
+              <option value="{{ o.id }}" class="text-primary">{{ o.username }}</option>
+              {% endfor %}
+              </optgroup>
+              <optgroup label="👷 辅警">
+              {% for o in officers if o.role=='clerk' %}
+              <option value="{{ o.id }}" class="text-secondary">{{ o.username }}</option>
+              {% endfor %}
+              </optgroup>
             </select>
           </div>
           <button type="submit" class="btn btn-warning w-100">📤 确认派送</button>
@@ -343,12 +363,22 @@
             <label class="form-label small">选择办案民警（可选）</label>
             <input type="hidden" id="reassign-officer-id" name="officer_id">
             <div id="reassign-unit-panels">
-              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('办案') and unit_name not in ('1楼', '290室') %}
+              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('办案') and unit_name not in ('1楼', '290室', '待定') %}
               <div class="mb-2">
                 <div class="small fw-bold text-muted mb-1">{{ unit_name }}</div>
-                <div class="d-flex flex-wrap gap-1">
-                  {% for o in unit_officers %}
+                <div class="d-flex flex-wrap gap-1 mb-1">
+                  {% for o in unit_officers if o.role=='officer' %}
                   <button type="button" class="btn btn-sm btn-outline-primary officer-btn-reassign"
+                    data-id="{{ o.id }}" data-unit="{{ unit_name }}" onclick="selectOfficerReassign(this)">{{ o.username }}</button>
+                  {% endfor %}
+                  {% for o in unit_officers if o.role=='dispatcher' %}
+                  <button type="button" class="btn btn-sm btn-outline-primary officer-btn-reassign"
+                    data-id="{{ o.id }}" data-unit="{{ unit_name }}" onclick="selectOfficerReassign(this)">{{ o.username }}</button>
+                  {% endfor %}
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                  {% for o in unit_officers if o.role=='clerk' %}
+                  <button type="button" class="btn btn-sm btn-outline-secondary officer-btn-reassign"
                     data-id="{{ o.id }}" data-unit="{{ unit_name }}" onclick="selectOfficerReassign(this)">{{ o.username }}</button>
                   {% endfor %}
                 </div>

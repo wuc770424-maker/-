@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}从接警单建案 - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -77,8 +77,11 @@
           <label class="form-label fw-bold">办案人员</label>
           <select name="officer_name" class="form-select">
             <option value="">-- 选择 --</option>
-            {% for o in officers %}
-            <option value="{{ o.username }}">{{ o.username[2:] if o.username[:2] in ('一组','二组','三组','四组','五组','六组','七组','八组') else o.username }}</option>
+            {% for o in officers if o.role == 'officer' or o.role == 'dispatcher' %}
+            <option value="{{ o.username }}" class="text-primary">{{ o.username[2:] if o.username[:2] in ('一组','二组','三组','四组','五组','六组','七组','八组') else o.username }}</option>
+            {% endfor %}
+            {% for o in officers if o.role == 'clerk' %}
+            <option value="{{ o.username }}" class="text-secondary">{{ o.username[2:] if o.username[:2] in ('一组','二组','三组','四组','五组','六组','七组','八组') else o.username }}</option>
             {% endfor %}
           </select>
         </div>

@@ -528,10 +528,10 @@ def archive_create_case(record_id):
     case_number = _generate_case_number(db, record['accident_time'] or '')
     cursor = db.execute(
         'INSERT INTO cases (case_number, accident_time, accident_location, case_status, weather, '
-        'description, created_by, officer_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'description, created_by, officer_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         (case_number, record['accident_time'] or '', record['accident_location'] or '',
-         'under_investigation', record['description'] or '',
-         session['user_id'], session.get('username', ''), '')
+         'under_investigation', '', record['description'] or '',
+         session['user_id'], session.get('username', ''))
     )
     case_id = cursor.lastrowid
     if record['reporter_name']:

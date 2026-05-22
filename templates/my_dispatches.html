@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}我的派单 - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
 <style>
@@ -98,8 +98,7 @@
       <label class="form-label small text-muted mb-0">处理单位</label>
       <select name="unit" class="form-select">
         <option value="">全部单位</option>
-        <option value="事故队1">事故队1</option>
-        <option value="事故队2">事故队2</option>
+        <option value="事故队">事故队</option>
         <option value="一中队">一中队</option>
         <option value="二中队">二中队</option>
         <option value="三中队">三中队</option>
@@ -218,16 +217,16 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header bg-warning text-dark">
-        <h5 class="modal-title">👮 派发给办案组 - {{ inc.incident_number }}</h5>
+        <h5 class="modal-title">👮 派发给民警 - {{ inc.incident_number }}</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form method="post" action="{{ url_for('incident.dispatch_incident', iid=inc.id) }}">
         <div class="modal-body">
-          <p class="text-muted mb-3">请选择派发给哪个办案组</p>
+          <p class="text-muted mb-3">请选择派发给哪位民警</p>
           <div class="mb-3">
-            <label class="form-label">选择办案组</label>
+            <label class="form-label">选择办案民警</label>
             <select id="officer-select-{{ inc.id }}" name="officer_id" class="form-select" required>
-              <option value="">-- 选择办案组 --</option>
+              <option value="">-- 选择办案民警 --</option>
             </select>
           </div>
         </div>
@@ -300,8 +299,7 @@ document.addEventListener('DOMContentLoaded', function() {
   // 每30秒刷新一次时长显示
   setInterval(calculateDuration, 30000);
   
-  // 加载办案组列表
-  const groupOrder = ['办案一组','办案二组','办案三组','办案四组','办案五组','办案六组','办案七组','办案八组'];
+    // 加载派发对象列表（根据当前单位的民警和辅警）
   {% for inc in incidents %}
   {% if is_dispatcher %}
   fetch("{{ url_for('incident.get_officers_by_unit', unit=inc.assigned_unit) }}")
@@ -309,64 +307,33 @@ document.addEventListener('DOMContentLoaded', function() {
     .then(data => {
       const sel = document.getElementById('officer-select-{{ inc.id }}');
       if (!sel) return;
-      // 只取每个组的组长账号（username == unit）作为选项
-      const groups = {};
-      data.forEach(o => {
-        if (o.username === o.unit) groups[o.unit] = o.id;
-      });
-      groupOrder.forEach(unit => {
-        if (!groups[unit]) return;
-        const opt = document.createElement('option');
-        opt.value = groups[unit];
-        opt.textContent = unit;
-        sel.appendChild(opt);
-      });
+      sel.innerHTML = '<option value="">-- 选择办案民警 --</option>';
+      const officers = data.filter(o => o.role === 'officer' || o.role === 'dispatcher');
+      const clerks = data.filter(o => o.role === 'clerk');
+      if (officers.length > 0) {
+        const og = document.createElement('optgroup');
+        og.label = '👮 民警';
+        officers.forEach(o => {
+          const opt = document.createElement('option');
+          opt.value = o.id;
+          opt.textContent = o.username;
+          opt.className = 'text-primary';
+          og.appendChild(opt);
+        });
+        sel.appendChild(og);
+      }
+      if (clerks.length > 0) {
+        const cg = document.createElement('optgroup');
+        cg.label = '👷 辅警';
+        clerks.forEach(o => {
+          const opt = document.createElement('option');
+          opt.value = o.id;
+          opt.textContent = o.username;
+          opt.className = 'text-secondary';
+          cg.appendChild(opt);
+        });
+        sel.appendChild(cg);
+      }
     });
   {% endif %}
-  {% endfor %}
-});
-</script>
-
-<!-- 办案组流转弹窗 -->
-<div class="modal fade" id="transferDispatchModal" tabindex="-1">
-<div class="modal-dialog">
-<div class="modal-content">
-<form method="POST" id="transferDispatchForm">
-<div class="modal-header bg-info text-white">
-  <h5 class="modal-title">🔄 办案组流转</h5>
-  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-</div>
-<div class="modal-body">
-  <p class="small text-muted" id="transferDispatchInfo">加载中...</p>
-  <div class="mb-3">
-    <label class="form-label">流转至 <span class="text-danger">*</span></label>
-    <select name="target_unit" class="form-select" required>
-      <option value="">-- 请选择目标办案组 --</option>
-      <option value="办案一组">办案一组</option><option value="办案二组">办案二组</option>
-      <option value="办案三组">办案三组</option><option value="办案四组">办案四组</option>
-      <option value="办案五组">办案五组</option><option value="办案六组">办案六组</option>
-      <option value="办案七组">办案七组</option><option value="办案八组">办案八组</option>
-    </select>
-  </div>
-
-  <div class="alert alert-warning small mb-0">
-    <strong>⚠️ 确认流转？</strong>流转后待接单案件将移至目标办案组名下。
-  </div>
-</div>
-<div class="modal-footer">
-  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-  <button type="submit" class="btn btn-info">🔄 确认流转</button>
-</div>
-</form>
-</div>
-</div>
-</div>
-<script>
-function showDispatchTransfer(incId) {
-  document.getElementById('transferDispatchForm').action = '/incident/' + incId + '/unit_transfer';
-  document.getElementById('transferDispatchInfo').innerHTML = '接警单 ID: <strong>' + incId + '</strong>，当前状态：待接单';
-  var modal = new bootstrap.Modal(document.getElementById('transferDispatchModal'));
-  modal.show();
-}
-</script>
-{% endblock %}
+  {% endfor %}</script>

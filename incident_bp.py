@@ -1,4 +1,4 @@
-# incident - 接警管理蓝图
+﻿# incident - 接警管理蓝图
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash, jsonify, send_file
 from db import get_db
 from auth import require_role, can_edit_case, is_case_group_officer
@@ -185,7 +185,7 @@ def incident_list():
         operator_map = {}
         placeholders = ','.join('?' * len(operator_ids))
         op_rows = db.execute(
-            f'SELECT id, username, unit FROM users WHERE id IN ({placeholders})',
+            f'SELECT id, username, unit, role FROM users WHERE id IN ({placeholders})',
             operator_ids
         ).fetchall()
         operator_map = {r['id']: r for r in op_rows}
@@ -260,7 +260,7 @@ def new_incident():
             db.execute('''
                 INSERT INTO incidents
                     (incident_number, received_at, accident_time, location, incident_type,
-                     caller_info, description, source, status, created_by)
+                     caller_info, description, source, status, created_by, weather)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?)
             ''', (
                 incident_number,
@@ -273,6 +273,7 @@ def new_incident():
                 'command',
                 'pending',
                 session['user_id'],
+                data.get('weather', ''),
             ))
             db.commit()
             new_id = db.execute('SELECT last_insert_rowid()').fetchone()[0]
@@ -484,7 +485,7 @@ def api_merge_incidents():
         db.execute('''
             INSERT INTO incidents
                 (incident_number, received_at, location, incident_type,
-                 caller_info, description, source, status, created_by, merged_into)
+                 caller_info, description, source, status, created_by, merged_into, weather)
             VALUES (?,?,?,?,?,?,?,?,?,?,?)
         ''', (
             incident_number,
@@ -497,6 +498,7 @@ def api_merge_incidents():
             'merged',
             session['user_id'],
             merge_target_id,
+            data.get('weather', ''),
         ))
         db.commit()
         flash(f'已合并至接警单 {target["incident_number"]}', 'success')
@@ -513,7 +515,7 @@ def api_officers_by_unit(unit_name):
         return jsonify({'code': 401, 'message': '未登录'})
     db = get_db()
     rows = db.execute(
-        "SELECT id, username FROM users WHERE role IN ('officer','dispatcher') AND unit=? ORDER BY username",
+        "SELECT id, username FROM users WHERE role IN ('officer','dispatcher','clerk') AND unit=? ORDER BY username",
         (unit_name,)
     ).fetchall()
     
@@ -570,7 +572,7 @@ def incident_detail(iid):
     # 可派发的民警列表（按接警单的 assigned_unit 过滤）
     if inc['assigned_unit']:
         officers = db.execute(
-            "SELECT id, username, unit FROM users WHERE role IN ('officer','dispatcher') AND unit=? ORDER BY username",
+            "SELECT id, username, unit, role FROM users WHERE role IN ('officer','dispatcher','clerk') AND unit=? ORDER BY username",
             (inc['assigned_unit'],)
         ).fetchall()
     else:
@@ -578,8 +580,12 @@ def incident_detail(iid):
 
     # 所有民警按单位分组（供派发/转派按钮组直接显示）
     # 事故队优先排在前面
-    all_officers_rows = db.execute(
-        "SELECT id, username, unit FROM users WHERE role IN ('officer','dispatcher') ORDER BY unit, username"
+    all_officers_rows = db.execute("""SELECT id, username, unit, role FROM users WHERE role IN ('officer','dispatcher','clerk') ORDER BY CASE unit
+            WHEN '一中队' THEN 1 WHEN '二中队' THEN 2 WHEN '三中队' THEN 3 WHEN '四中队' THEN 4
+            WHEN '机动队' THEN 5 WHEN '事故队' THEN 6
+            WHEN '办案一组' THEN 7 WHEN '办案二组' THEN 8 WHEN '办案三组' THEN 9 WHEN '办案四组' THEN 10
+            WHEN '办案五组' THEN 11 WHEN '办案六组' THEN 12 WHEN '办案七组' THEN 13 WHEN '办案八组' THEN 14
+            ELSE 99 END, username"""
     ).fetchall()
     all_officers_by_unit = {}
     for o in all_officers_rows:
@@ -1193,11 +1199,11 @@ def get_officers_by_unit(unit):
     if unit.startswith('事故队'):
         # 事故队：只返回所有办案组（不含事故队调度员）
         officers = db.execute(
-            "SELECT id, username, unit FROM users WHERE role='officer' AND unit LIKE '办案%' ORDER BY CASE unit WHEN '办案一组' THEN 1 WHEN '办案二组' THEN 2 WHEN '办案三组' THEN 3 WHEN '办案四组' THEN 4 WHEN '办案五组' THEN 5 WHEN '办案六组' THEN 6 WHEN '办案七组' THEN 7 WHEN '办案八组' THEN 8 END, username"
+            "SELECT id, username, unit, role FROM users WHERE role IN ('officer','clerk') AND unit LIKE '办案%' ORDER BY CASE unit WHEN '办案一组' THEN 1 WHEN '办案二组' THEN 2 WHEN '办案三组' THEN 3 WHEN '办案四组' THEN 4 WHEN '办案五组' THEN 5 WHEN '办案六组' THEN 6 WHEN '办案七组' THEN 7 WHEN '办案八组' THEN 8 END, username"
         ).fetchall()
     else:
         officers = db.execute(
-            "SELECT id, username, unit FROM users WHERE role='officer' AND unit=? AND username!=? ORDER BY username",
+            "SELECT id, username, unit, role FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? AND username!=? ORDER BY username",
             (unit, unit)
         ).fetchall()
     
@@ -1313,11 +1319,11 @@ def create_case_from_incident(iid):
     my_unit = db.execute('SELECT unit FROM users WHERE id=?', (session['user_id'],)).fetchone()
     if my_unit and my_unit['unit'] and my_unit['unit'].startswith('办案'):
         officers = db.execute(
-            "SELECT id, username FROM users WHERE role='officer' AND unit=? AND username!=? ORDER BY username",
+            "SELECT id, username FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? AND username!=? ORDER BY username",
             (my_unit['unit'], my_unit['unit'])
         ).fetchall()
     else:
-        officers = db.execute("SELECT id, username FROM users WHERE role='officer' ORDER BY username").fetchall()
+        officers = db.execute("SELECT id, username, role FROM users WHERE role IN ('officer','clerk','dispatcher') ORDER BY username").fetchall()
     
     return render_template('case_from_incident.html',
                            inc=inc,

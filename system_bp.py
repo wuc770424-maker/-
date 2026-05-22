@@ -1,4 +1,4 @@
-# system - 系统设置蓝图
+﻿# system - 系统设置蓝图
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash, jsonify, send_file, current_app, abort
 from db import get_db
 from auth import require_role, can_edit_case, is_case_group_officer
@@ -621,7 +621,12 @@ def system_settings():
 
     # 人员列表（用于调动）
     all_officers = db.execute(
-        "SELECT id, username, unit, role FROM users WHERE role IN ('officer','dispatcher','clerk') ORDER BY unit, username"
+        """SELECT id, username, unit, role FROM users WHERE role IN ('officer','dispatcher','clerk') ORDER BY CASE unit
+            WHEN '一中队' THEN 1 WHEN '二中队' THEN 2 WHEN '三中队' THEN 3 WHEN '四中队' THEN 4
+            WHEN '机动队' THEN 5 WHEN '事故队' THEN 6
+            WHEN '办案一组' THEN 7 WHEN '办案二组' THEN 8 WHEN '办案三组' THEN 9 WHEN '办案四组' THEN 10
+            WHEN '办案五组' THEN 11 WHEN '办案六组' THEN 12 WHEN '办案七组' THEN 13 WHEN '办案八组' THEN 14
+            ELSE 99 END, username"""
     ).fetchall()
 
     # 备份文件列表

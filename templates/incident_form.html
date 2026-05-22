@@ -69,6 +69,23 @@
           </select>
         </div>
         <div class="col-lg-4 col-md-12 col-12">
+          <label class="form-label fw-bold">天气情况</label>
+          <select name="weather" class="form-select">
+            <option value="">-- 请选择 --</option>
+            <option value="晴">☀️ 晴</option>
+            <option value="多云">⛅ 多云</option>
+            <option value="阴">☁️ 阴</option>
+            <option value="小雨">🌦️ 小雨</option>
+            <option value="中雨">🌧️ 中雨</option>
+            <option value="大雨">🌧️ 大雨</option>
+            <option value="暴雨">🌊 暴雨</option>
+            <option value="雷阵雨">⛈️ 雷阵雨</option>
+            <option value="雪">❄️ 雪</option>
+            <option value="雾">🌫️ 雾</option>
+            <option value="霾">😷 霾</option>
+          </select>
+        </div>
+        <div class="col-lg-4 col-md-12 col-12">
           <label class="form-label fw-bold">报警人信息</label>
           <input type="text" name="caller_info" id="caller-info" class="form-control"
                  value="{{ incident.caller_info if incident else '' }}"
