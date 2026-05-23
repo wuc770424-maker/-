@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}接警单详情 {{ inc.incident_number }} - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -230,7 +230,7 @@
             <input type="hidden" id="dispatch-officer-id" name="officer_id" required>
             <input type="hidden" id="dispatch-unit-hidden" name="assigned_unit" required>
             <div id="dispatch-unit-panels">
-              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('事故队-办案') and unit_name not in ('待定') %}
+              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('\u4e8b\u6545\u961f-') and unit_name not in ('待定') %}
               <div class="mb-2">
                 <div class="small fw-bold text-muted mb-1">{{ unit_name }}</div>
                 <div class="d-flex flex-wrap gap-1 mb-1">
@@ -363,7 +363,7 @@
             <label class="form-label small">选择办案民警（可选）</label>
             <input type="hidden" id="reassign-officer-id" name="officer_id">
             <div id="reassign-unit-panels">
-              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('事故队-办案') and unit_name not in ('待定') %}
+              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('\u4e8b\u6545\u961f-') and unit_name not in ('待定') %}
               <div class="mb-2">
                 <div class="small fw-bold text-muted mb-1">{{ unit_name }}</div>
                 <div class="d-flex flex-wrap gap-1 mb-1">

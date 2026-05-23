@@ -97,7 +97,7 @@ def search_case():
     user_unit = session.get('unit', '')
     user_role = session.get('role', '')
     is_group_officer = (user_role == 'officer' and user_unit and
-                        (user_unit.startswith('事故队-办案') or user_unit.endswith('中队') or user_unit == '机动队'))
+                        (user_unit.startswith('事故队-') or user_unit.endswith('中队') or user_unit == '机动队'))
     group_usernames = set()
     if is_group_officer:
         gu_rows = db.execute("SELECT username FROM users WHERE unit=?", (user_unit,)).fetchall()
@@ -819,7 +819,7 @@ def manage_cases():
     user_unit = session.get('unit', '')
     user_role = session.get('role', '')
     is_group_officer = (user_role == 'officer' and user_unit and
-                        (user_unit.startswith('事故队-办案') or user_unit.endswith('中队') or user_unit == '机动队'))
+                        (user_unit.startswith('事故队-') or user_unit.endswith('中队') or user_unit == '机动队'))
     group_usernames = set()
     if is_group_officer:
         gu_rows = db.execute("SELECT username FROM users WHERE unit=?", (user_unit,)).fetchall()

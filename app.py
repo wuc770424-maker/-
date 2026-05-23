@@ -176,7 +176,7 @@ def can_edit_case(case_creator_id, case_status=None, case_officer_name=None):
     if user_role == 'officer':
         # 办案组/中队/机动队：只能编辑本组未结案案件
         user_unit = session.get('unit', '')
-        if user_unit and (user_unit.startswith('事故队-办案') or user_unit.endswith('中队') or user_unit == '机动队'):
+        if user_unit and (user_unit.startswith('事故队-') or user_unit.endswith('中队') or user_unit == '机动队'):
             if not case_officer_name:
                 return False
             # 检查案件的 officer_name 是否属于同 unit 的用户
@@ -581,7 +581,7 @@ def index():
     user_unit = session.get('unit', '')
     user_role = session.get('role', '')
     is_group_officer = (user_role == 'officer' and user_unit and
-                        (user_unit.startswith('事故队-办案') or user_unit.endswith('中队') or user_unit == '机动队'))
+                        (user_unit.startswith('事故队-') or user_unit.endswith('中队') or user_unit == '机动队'))
     # 获取当前用户unit下所有username，用于匹配
     group_usernames = set()
     if is_group_officer:
