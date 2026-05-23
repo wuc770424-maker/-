@@ -1,4 +1,4 @@
-# stats - 统计分析蓝图
+﻿# stats - 统计分析蓝图
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash, jsonify, send_file
 from db import get_db
 from auth import require_role, can_edit_case, is_case_group_officer
@@ -764,7 +764,7 @@ def command_stats():
                ROUND(CAST(SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) AS REAL) / CAST(COUNT(*) AS REAL) * 100, 1) as rate
         FROM incidents i
         LEFT JOIN cases c ON i.case_id = c.id
-        WHERE i.assigned_unit IS NOT NULL AND i.assigned_unit != '' AND i.assigned_unit != '室'
+        WHERE i.assigned_unit IS NOT NULL AND i.assigned_unit != '' AND i.assigned_unit != '室' AND i.assigned_unit != '1楼'
         GROUP BY i.assigned_unit
         ORDER BY total DESC
     ''').fetchall()
@@ -783,7 +783,7 @@ def command_stats():
         'today_cnt': today_cnt,
         'month_cnt': month_cnt,
         'trend': trend,
-        'unit_stats': [{'unit': r['assigned_unit'], 'cnt': r['cnt']} for r in unit_stats if r['assigned_unit'] != '室'],
+        'unit_stats': [{'unit': r['assigned_unit'], 'cnt': r['cnt']} for r in unit_stats if r['assigned_unit'] != '室' and r['assigned_unit'] != '1楼'],
         'return_cnt': return_stats,
         'forwarded_cnt': forwarded_stats,
         'total_for_pct': total_incidents if total_incidents > 0 else 1,
