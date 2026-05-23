@@ -128,9 +128,6 @@
       <th>状态</th>
       <th>档案号</th>
       <th>派发时间</th>
-      {% if is_dispatcher %}
-      <th>处理时长</th>
-      {% endif %}
       <th>操作</th>
     </tr>
   </thead>
@@ -166,16 +163,8 @@
       {% endif %}
     </td>
     <td>{{ inc.archive_no or '-' }}</td>
-    <td>{{ inc.dispatched_at or '-' }}</td>
-    {% if is_dispatcher %}
-    <td class="duration-cell">
-      {% if inc.dispatched_at %}
-        <span class="badge bg-secondary">计算中...</span>
-      {% else %}
-        -
-      {% endif %}
-    </td>
-    {% endif %}
+
+
     <td>
       {% if inc.status == 'pending' %}
         <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-warning">派发</a>
@@ -242,63 +231,6 @@
 {% endfor %}
 
 <script>
-// 计算处理时长
-function calculateDuration() {
-  const rows = document.querySelectorAll('#dispatchesTable tbody tr[data-dispatched-at]');
-  const now = new Date();
-  
-  rows.forEach(row => {
-    const dispatchedAtStr = row.getAttribute('data-dispatched-at');
-    const status = row.getAttribute('data-status');
-    const durationCell = row.querySelector('.duration-cell');
-    
-    if (!dispatchedAtStr || !durationCell) return;
-    
-    const dispatchedAt = new Date(dispatchedAtStr.replace(' ', 'T'));
-    const diffMs = now - dispatchedAt;
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffHours / 24);
-    
-    let durationText = '';
-    let badgeClass = 'bg-success';
-    
-    if (diffDays > 0) {
-      durationText = diffDays + '天' + (diffHours % 24) + '小时';
-      if (diffDays >= 3) {
-        badgeClass = 'bg-danger';
-      } else if (diffDays >= 1) {
-        badgeClass = 'bg-warning';
-      }
-    } else {
-      durationText = diffHours + '小时';
-      if (diffHours >= 24) {
-        badgeClass = 'bg-warning';
-      } else {
-        badgeClass = 'bg-success';
-      }
-    }
-    
-    // 根据状态显示不同信息
-    let statusText = '';
-    if (status === 'dispatched') {
-      statusText = ' (待接单)';
-    } else if (status === 'accepted') {
-      statusText = ' (已接单)';
-    } else if (status === 'case_created') {
-      statusText = ' (已建案)';
-    }
-    
-    durationCell.innerHTML = '<span class="badge ' + badgeClass + '">' + durationText + statusText + '</span>';
-  });
-}
-
-// 页面加载时计算时长
-document.addEventListener('DOMContentLoaded', function() {
-  calculateDuration();
-  
-  // 每30秒刷新一次时长显示
-  setInterval(calculateDuration, 30000);
-  
     // 加载派发对象列表（根据当前单位的民警和辅警）
   {% for inc in incidents %}
   {% if is_dispatcher %}
