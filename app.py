@@ -232,7 +232,7 @@ def init_db():
 
     # 添加 users.unit 字段（派发单位：290室 / 1楼）
     try:
-        cursor.execute("ALTER TABLE users ADD COLUMN unit TEXT DEFAULT '290室'")
+        cursor.execute("ALTER TABLE users ADD COLUMN unit TEXT DEFAULT ''")
         print("[migrate] 已添加 unit 字段到 users 表")
     except sqlite3.OperationalError:
         pass  # 字段已存在
@@ -255,15 +255,15 @@ def init_db():
     existing_names = [r[0] for r in existing]
 
     default_users = [
-        ('admin', '123456', 'admin', '290室'),
-        ('reviewer', '123456', 'reviewer', '290室'),
-        ('officer1', '123456', 'officer', '290室'),
-        ('officer2', '123456', 'officer', '1楼'),
-        ('clerk1', '123456', 'clerk', '290室'),
-        ('command1', '123456', 'command', '290室'),
-        ('dispatcher1', '123456', 'dispatcher', '290室'),
-        ('dispatcher2', '123456', 'dispatcher', '1楼'),
-        ('video1', '123456', 'video_officer', '290室'),
+        ('admin', '123456', 'admin', ''),
+        ('reviewer', '123456', 'reviewer', ''),
+        ('officer1', '123456', 'officer', ''),
+        ('officer2', '123456', 'officer', ''),
+        ('clerk1', '123456', 'clerk', ''),
+        ('command1', '123456', 'command', ''),
+        ('dispatcher1', '123456', 'dispatcher', ''),
+        ('dispatcher2', '123456', 'dispatcher', ''),
+        ('video1', '123456', 'video_officer', ''),
     ]
     for username, password, role, unit in default_users:
         if username not in existing_names:
@@ -274,7 +274,7 @@ def init_db():
             print(f"[OK] 已创建用户: {username} ({role}, {unit})")
 
     # 已有用户补充 unit 字段默认值
-    cursor.execute("UPDATE users SET unit='290室' WHERE unit IS NULL OR unit=''")
+    cursor.execute("UPDATE users SET unit='' WHERE unit IS NULL OR unit=''")
     print("[migrate] 已补充已有用户的 unit 默认值")
 
     # 创建 modification_requests 表（修改审批表）
@@ -329,14 +329,14 @@ def init_db():
 
     # 添加 incidents.assigned_unit 字段（指挥录入时选定责任单位）
     try:
-        cursor.execute("ALTER TABLE incidents ADD COLUMN assigned_unit TEXT DEFAULT '290室'")
+        cursor.execute("ALTER TABLE incidents ADD COLUMN assigned_unit TEXT DEFAULT ''")
         print("[migrate] 已添加 assigned_unit 字段到 incidents 表")
     except sqlite3.OperationalError:
         pass
 
     # 添加 incidents.dispatched_unit 字段（派发单位）
     try:
-        cursor.execute("ALTER TABLE incidents ADD COLUMN dispatched_unit TEXT DEFAULT '290室'")
+        cursor.execute("ALTER TABLE incidents ADD COLUMN dispatched_unit TEXT DEFAULT ''")
         print("[migrate] 已添加 dispatched_unit 字段到 incidents 表")
     except sqlite3.OperationalError:
         pass
