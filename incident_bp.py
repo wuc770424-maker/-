@@ -43,14 +43,17 @@ def gen_archive_no(received_at):
 
 
 def gen_case_number(received_at, archive_no=None):
-    """生成案号：DA-YYYYMMDD-NNN，已归档的直接用档案号"""
+    """生成案号：DA-YYYYMMDD-HHMM-NNN，已归档的直接用档案号"""
     if archive_no:
         return archive_no
     try:
         accident_date = received_at[:10].replace('-', '') if received_at else datetime.datetime.now().strftime('%Y%m%d')
+        accident_time = received_at[11:16].replace(':', '') if received_at and len(received_at) >= 16 else datetime.datetime.now().strftime('%H%M')
     except (TypeError, AttributeError, IndexError):
-        accident_date = datetime.datetime.now().strftime('%Y%m%d')
-    prefix = f'DA-{accident_date}-'
+        now = datetime.datetime.now()
+        accident_date = now.strftime('%Y%m%d')
+        accident_time = now.strftime('%H%M')
+    prefix = f'DA-{accident_date}-{accident_time}-'
     db = get_db()
     last = db.execute(
         'SELECT case_number FROM cases WHERE case_number LIKE ? ORDER BY case_number DESC LIMIT 1',
@@ -60,7 +63,7 @@ def gen_case_number(received_at, archive_no=None):
         seq = int(last['case_number'].split('-')[-1]) + 1
     else:
         seq = 1
-    return f'DA-{accident_date}-{seq:03d}'
+    return f'DA-{accident_date}-{accident_time}-{seq:03d}'
 
 
 @bp.route('/incidents')
