@@ -230,7 +230,7 @@
             <input type="hidden" id="dispatch-officer-id" name="officer_id" required>
             <input type="hidden" id="dispatch-unit-hidden" name="assigned_unit" required>
             <div id="dispatch-unit-panels">
-              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('办案') and unit_name not in ('待定') %}
+              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('事故队-办案') and unit_name not in ('待定') %}
               <div class="mb-2">
                 <div class="small fw-bold text-muted mb-1">{{ unit_name }}</div>
                 <div class="d-flex flex-wrap gap-1 mb-1">
@@ -363,7 +363,7 @@
             <label class="form-label small">选择办案民警（可选）</label>
             <input type="hidden" id="reassign-officer-id" name="officer_id">
             <div id="reassign-unit-panels">
-              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('办案') and unit_name not in ('待定') %}
+              {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('事故队-办案') and unit_name not in ('待定') %}
               <div class="mb-2">
                 <div class="small fw-bold text-muted mb-1">{{ unit_name }}</div>
                 <div class="d-flex flex-wrap gap-1 mb-1">

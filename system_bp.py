@@ -316,8 +316,8 @@ def system_stats():
     # 固定单位顺序：一中队~四中队、机动队、办案一组~八组
     valid_units = [
         '一中队', '二中队', '三中队', '四中队', '机动队',
-        '办案一组', '办案二组', '办案三组', '办案四组',
-        '办案五组', '办案六组', '办案七组', '办案八组',
+        '事故队-办案一组', '事故队-办案二组', '事故队-办案三组', '事故队-办案四组',
+        '事故队-办案五组', '事故队-办案六组', '事故队-办案七组', '事故队-办案八组',
         '视频快处'
     ]
     # 逐个单位统计案件数据
@@ -624,8 +624,8 @@ def system_settings():
         """SELECT id, username, unit, role FROM users WHERE role IN ('officer','dispatcher','clerk') ORDER BY CASE unit
             WHEN '一中队' THEN 1 WHEN '二中队' THEN 2 WHEN '三中队' THEN 3 WHEN '四中队' THEN 4
             WHEN '机动队' THEN 5 WHEN '事故队' THEN 6
-            WHEN '办案一组' THEN 7 WHEN '办案二组' THEN 8 WHEN '办案三组' THEN 9 WHEN '办案四组' THEN 10
-            WHEN '办案五组' THEN 11 WHEN '办案六组' THEN 12 WHEN '办案七组' THEN 13 WHEN '办案八组' THEN 14
+            WHEN '事故队-办案一组' THEN 7 WHEN '事故队-办案二组' THEN 8 WHEN '事故队-办案三组' THEN 9 WHEN '事故队-办案四组' THEN 10
+            WHEN '事故队-办案五组' THEN 11 WHEN '事故队-办案六组' THEN 12 WHEN '事故队-办案七组' THEN 13 WHEN '事故队-办案八组' THEN 14
             ELSE 99 END, username"""
     ).fetchall()
 

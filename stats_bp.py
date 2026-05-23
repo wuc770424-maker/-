@@ -162,8 +162,8 @@ def stats():
             trend.append({'label': month_str, 'cnt': cnt})
 # 办案人员统计 - 按固定分组列出所有队的办案数量
     UNIT_GROUPS = [
-        '办案一组', '办案二组', '办案三组', '办案四组',
-        '办案五组', '办案六组', '办案七组', '办案八组',
+        '事故队-办案一组', '事故队-办案二组', '事故队-办案三组', '事故队-办案四组',
+        '事故队-办案五组', '事故队-办案六组', '事故队-办案七组', '事故队-办案八组',
         '一中队', '二中队', '三中队', '四中队', '机动队'
     ]
     officer_stats_rows = db.execute('''
@@ -480,11 +480,11 @@ def group_stats():
     all_groups = []
     if is_admin:
         all_groups = db.execute(
-            """SELECT DISTINCT unit FROM users WHERE unit LIKE '办案%' ORDER BY CASE unit
+            """SELECT DISTINCT unit FROM users WHERE unit LIKE '事故队-办案%' ORDER BY CASE unit
             WHEN '一中队' THEN 1 WHEN '二中队' THEN 2 WHEN '三中队' THEN 3 WHEN '四中队' THEN 4
             WHEN '机动队' THEN 5 WHEN '事故队' THEN 6
-            WHEN '办案一组' THEN 7 WHEN '办案二组' THEN 8 WHEN '办案三组' THEN 9 WHEN '办案四组' THEN 10
-            WHEN '办案五组' THEN 11 WHEN '办案六组' THEN 12 WHEN '办案七组' THEN 13 WHEN '办案八组' THEN 14
+            WHEN '事故队-办案一组' THEN 7 WHEN '事故队-办案二组' THEN 8 WHEN '事故队-办案三组' THEN 9 WHEN '事故队-办案四组' THEN 10
+            WHEN '事故队-办案五组' THEN 11 WHEN '事故队-办案六组' THEN 12 WHEN '事故队-办案七组' THEN 13 WHEN '事故队-办案八组' THEN 14
             ELSE 99 END"""
         ).fetchall()
         all_groups = [g['unit'] for g in all_groups]
@@ -502,13 +502,13 @@ def group_stats():
         else:
             # 所有办案组
             members = db.execute(
-                "SELECT id, username FROM users WHERE unit LIKE '办案%'"
+                "SELECT id, username FROM users WHERE unit LIKE '事故队-办案%'"
             ).fetchall()
             unit = '所有办案组'
     else:
         # 普通办案员：只能查看自己所在的办案组
         user = db.execute('SELECT unit FROM users WHERE id=?', (session['user_id'],)).fetchone()
-        if not user or not user['unit'] or not user['unit'].startswith('办案'):
+        if not user or not user['unit'] or not user['unit'].startswith('事故队-办案'):
             flash('仅办案组可访问此页面', 'error')
             
             return redirect(url_for('index'))

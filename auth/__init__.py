@@ -50,7 +50,7 @@ def can_edit_case(case_creator_id, case_status=None, officer_name=None):
         return True
     if user_role == 'officer':
         user_unit = session.get('unit', '')
-        if user_unit and (user_unit.startswith('办案') or user_unit.endswith('中队') or user_unit == '机动队'):
+        if user_unit and (user_unit.startswith('事故队-办案') or user_unit.endswith('中队') or user_unit == '机动队'):
             if not officer_name:
                 return False
             db = get_db()

@@ -593,8 +593,8 @@ def incident_detail(iid):
     all_officers_rows = db.execute("""SELECT id, username, unit, role FROM users WHERE role IN ('officer','dispatcher','clerk') ORDER BY CASE unit
             WHEN '一中队' THEN 1 WHEN '二中队' THEN 2 WHEN '三中队' THEN 3 WHEN '四中队' THEN 4
             WHEN '机动队' THEN 5 WHEN '事故队' THEN 6
-            WHEN '办案一组' THEN 7 WHEN '办案二组' THEN 8 WHEN '办案三组' THEN 9 WHEN '办案四组' THEN 10
-            WHEN '办案五组' THEN 11 WHEN '办案六组' THEN 12 WHEN '办案七组' THEN 13 WHEN '办案八组' THEN 14
+            WHEN '事故队-办案一组' THEN 7 WHEN '事故队-办案二组' THEN 8 WHEN '事故队-办案三组' THEN 9 WHEN '事故队-办案四组' THEN 10
+            WHEN '事故队-办案五组' THEN 11 WHEN '事故队-办案六组' THEN 12 WHEN '事故队-办案七组' THEN 13 WHEN '事故队-办案八组' THEN 14
             ELSE 99 END, username"""
     ).fetchall()
     all_officers_by_unit = {}
@@ -1209,7 +1209,7 @@ def get_officers_by_unit(unit):
     if unit.startswith('事故队'):
         # 事故队：只返回所有办案组（不含事故队调度员）
         officers = db.execute(
-            "SELECT id, username, unit, role FROM users WHERE role IN ('officer','clerk') AND unit LIKE '办案%' ORDER BY CASE unit WHEN '办案一组' THEN 1 WHEN '办案二组' THEN 2 WHEN '办案三组' THEN 3 WHEN '办案四组' THEN 4 WHEN '办案五组' THEN 5 WHEN '办案六组' THEN 6 WHEN '办案七组' THEN 7 WHEN '办案八组' THEN 8 END, username"
+            "SELECT id, username, unit, role FROM users WHERE role IN ('officer','clerk') AND unit LIKE '事故队-办案%' ORDER BY CASE unit WHEN '事故队-办案一组' THEN 1 WHEN '事故队-办案二组' THEN 2 WHEN '事故队-办案三组' THEN 3 WHEN '事故队-办案四组' THEN 4 WHEN '事故队-办案五组' THEN 5 WHEN '事故队-办案六组' THEN 6 WHEN '事故队-办案七组' THEN 7 WHEN '事故队-办案八组' THEN 8 END, username"
         ).fetchall()
     else:
         officers = db.execute(
@@ -1327,7 +1327,7 @@ def create_case_from_incident(iid):
 
     # 办案人员只显示本组的人
     my_unit = db.execute('SELECT unit FROM users WHERE id=?', (session['user_id'],)).fetchone()
-    if my_unit and my_unit['unit'] and my_unit['unit'].startswith('办案'):
+    if my_unit and my_unit['unit'] and my_unit['unit'].startswith('事故队-办案'):
         officers = db.execute(
             "SELECT id, username FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? AND username!=? ORDER BY username",
             (my_unit['unit'], my_unit['unit'])
