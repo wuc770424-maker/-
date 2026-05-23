@@ -154,7 +154,7 @@
       {% if inc.status == 'pending' %}
         <span class="badge bg-warning text-dark">未派发</span>
       {% elif inc.status == 'unit_assigned' %}
-        <span class="badge bg-primary">待派民警</span>
+        <span class="badge bg-primary">待派发</span>
       {% elif inc.status == 'dispatched' %}
         <span class="badge bg-warning text-dark">待接单</span>
       {% elif inc.status == 'accepted' %}
@@ -172,12 +172,17 @@
       {% if inc.status == 'pending' %}
         <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-warning">派发</a>
       {% elif inc.status == 'unit_assigned' %}
-        <span class="badge bg-primary">待派民警</span>
+        <div class="dropdown d-inline">
+          <button class="btn btn-sm btn-warning dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            派发
+          </button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#dispatchOfficerModal{{ inc.id }}">派发</a></li>
+            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#transferGroupModal{{ inc.id }}">转派</a></li>
+          </ul>
+        </div>
       {% elif inc.status in ('accepted', 'case_created') %}
         <span class="badge bg-success">已派发</span>
-      {% endif %}
-      {% if is_dispatcher %}
-      <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#dispatchOfficerModal{{ inc.id }}">派民警</button>
       {% endif %}
       {% if inc.status == 'dispatched' %}
       <button type="button" class="btn btn-sm btn-outline-info ms-1" onclick="showDispatchTransfer({{ inc.id }})">🔄 流转</button>
@@ -263,6 +268,46 @@
         </div>
       </form>
       {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endfor %}
+
+<!-- 转派弹窗 -->
+{% for inc in incidents %}
+{% if is_dispatcher %}
+<div class="modal fade" id="transferGroupModal{{ inc.id }}" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-info text-white">
+        <h5 class="modal-title">🔄 转派 - {{ inc.incident_number }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" action="{{ url_for('incident.unit_transfer', iid=inc.id) }}">
+        <div class="modal-body">
+          <p class="text-muted mb-3">请选择目标单位并填写转派原因</p>
+          <div class="mb-3">
+            <label class="form-label">目标单位 <span class="text-danger">*</span></label>
+            <select name="target_unit" class="form-select" required>
+              <option value="">-- 请选择目标单位 --</option>
+              <option value="一中队">一中队</option>
+              <option value="二中队">二中队</option>
+              <option value="三中队">三中队</option>
+              <option value="四中队">四中队</option>
+              <option value="机动队">机动队</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">转派原因 <span class="text-danger">*</span></label>
+            <textarea name="reason" class="form-control" rows="3" required placeholder="请说明转派原因"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" class="btn btn-info">🔄 确认转派</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
