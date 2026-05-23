@@ -655,7 +655,7 @@ if __name__ == '__main__':
     init_db()
 
     # 生产环境
-    debug = False
+    debug = True
 
     print("=" * 50)
     print("   交通事故案件管理系统")
@@ -668,6 +668,7 @@ if __name__ == '__main__':
 
         # 生产环境多线程模式
     app.run(host='0.0.0.0', port=5000, debug=debug, threaded=True)
+
 
 
 

@@ -96,8 +96,8 @@ def incident_list():
     cond = ''
     params = [source_filter]
     # 待派发/已派单位/已派民警/已接单 状态的案件不受10天限制（需要及时处理）
-    if (not show_all) and status_filter not in ('pending', 'unit_assigned', 'dispatched', 'accepted', 'returned'):
-        cond += ' AND i.received_at >= datetime(\'now\', \'-30 days\')'
+    if status_filter not in ('pending', 'unit_assigned', 'dispatched', 'accepted', 'returned'):
+        cond += ' AND i.received_at >= datetime(\'now\', \'-15 days\')'
     # 默认排除已合并的警情
     if status_filter != 'merged':
         cond += ' AND (i.merged_into IS NULL OR i.merged_into = 0)'
@@ -114,6 +114,16 @@ def incident_list():
             # 已转派：查 incident_logs 中有"转派"记录的案件（含 returned/forwarded/reassigned）
             cond += ' AND i.id IN (SELECT incident_id FROM incident_logs WHERE action = ?)'
             params.append('转派')
+        elif status_filter == 'accident_team':
+            # 已派事故队：已派给事故队的案件
+            cond += " AND i.assigned_unit LIKE ? AND i.status IN (?,?) AND datetime(i.dispatched_at) >= datetime('now', '-3 days')"
+            params.append('事故队%')
+            params.append('unit_assigned')
+            params.append('dispatched')
+        elif status_filter == 'dispatched':
+            # 已派民警：只显示3天内的派警
+            cond += " AND i.status=? AND datetime(i.dispatched_at) >= datetime('now', '-3 days')"
+            params.append('dispatched')
         elif status_filter == 'unit_assigned':
             # 已派单位：包括 unit_assigned +（已直接派民警的事故队）
             cond += ' AND (i.status=? OR (i.status=? AND i.assigned_unit LIKE ?))'
@@ -157,13 +167,13 @@ def incident_list():
     order_dir = 'ASC' if sort_order == 'asc' else 'DESC'
 
     sql = '''
-        SELECT i.*, u1.username as creator_name,
+        SELECT COALESCE(i.case_remark, c.case_remark) as case_remark,
+               i.*, u1.username as creator_name,
                u2.username as officer_name,
                u3.username as returned_by_name,
                u3.unit as returned_by_unit,
                c.case_number as case_number,
                COALESCE(i.case_status, c.case_status) as case_status,
-               COALESCE(i.case_remark, c.case_remark) as case_remark,
                (SELECT il.detail FROM incident_logs il WHERE il.incident_id = i.id AND il.action = '转派' ORDER BY il.created_at DESC LIMIT 1) as reassign_detail,
                (SELECT il.operator_id FROM incident_logs il WHERE il.incident_id = i.id AND il.action = '转派' ORDER BY il.created_at DESC LIMIT 1) as reassign_operator_id
         FROM incidents i
@@ -875,18 +885,18 @@ def reassign_incident(iid):
             archive_no_val = inc['archive_no']
         db.execute('''
             UPDATE incidents
-            SET status='dispatched',
+            SET status='unit_assigned',
                 assigned_unit=?,
-                dispatched_to=?,
-                dispatched_unit=?,
-                dispatched_at=datetime('now','localtime'),
+                dispatched_to=NULL,
+                dispatched_unit=NULL,
+                dispatched_at=NULL,
                 accepted_at=NULL,
                 archive_no=?,
                 reassign_reason=?,
                 reassigned_at=datetime('now','localtime'),
                 reassigned_by=?
             WHERE id=?
-        ''', (new_unit, int(new_officer_id), new_unit, archive_no_val, reassign_reason, session['user_id'], iid))
+        ''', (new_unit, archive_no_val, reassign_reason, session['user_id'], iid))
         db.execute('''
             INSERT INTO incident_logs (incident_id, action, detail, operator_id)
             VALUES (?, ?, ?, ?)

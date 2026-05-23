@@ -164,7 +164,7 @@ def stats():
     UNIT_GROUPS = [
         '办案一组', '办案二组', '办案三组', '办案四组',
         '办案五组', '办案六组', '办案七组', '办案八组',
-        '一中队', '二中队', '三中队', '四中队', '机动队', '290室'
+        '一中队', '二中队', '三中队', '四中队', '机动队'
     ]
     officer_stats_rows = db.execute('''
         SELECT officer_name, COUNT(*) as cnt
@@ -756,7 +756,27 @@ def command_stats():
         "SELECT COUNT(*) as cnt FROM incidents WHERE received_at >= ?", (month_start,)
     ).fetchone()['cnt']
 
-    
+    # ====== 单位数据明细统计 ======
+    unit_details = db.execute('''
+        SELECT i.assigned_unit as unit,
+               COUNT(*) as total,
+               SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) as closed,
+               ROUND(CAST(SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) AS REAL) / CAST(COUNT(*) AS REAL) * 100, 1) as rate
+        FROM incidents i
+        LEFT JOIN cases c ON i.case_id = c.id
+        WHERE i.assigned_unit IS NOT NULL AND i.assigned_unit != '' AND i.assigned_unit != '室'
+        GROUP BY i.assigned_unit
+        ORDER BY total DESC
+    ''').fetchall()
+    unit_details_list = []
+    for r in unit_details:
+        unit_details_list.append({
+            'unit': r['unit'],
+            'total': r['total'],
+            'closed': r['closed'],
+            'rate': r['rate'],
+            'hours': 0
+        })
 
     stats_data = {
         'total': total_incidents,
@@ -777,7 +797,7 @@ def command_stats():
         'avg_duration': 0,
         'unit_duration': [],
         'weather_stats': [],
-        'unit_details': [],
+        'unit_details': unit_details_list,
         'current_month_cnt': 0,
         'last_month_cnt': 0,
         'last_year_cnt': 0,
