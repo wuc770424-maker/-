@@ -681,33 +681,26 @@ def command_stats():
     # ====== 模块1：接警总量趋势（基于incidents表的received_at） ======
     trend = []
     if dim == 'year':
-        for i in range(4, -1, -1):
-            y = now.year - i
-            year_str = "{y}"
-            cnt = db.execute(
-                "SELECT COUNT(*) as cnt FROM incidents WHERE strftime('%Y', received_at)=?", (year_str,)
-            ).fetchone()['cnt']
-            trend.append({'label': year_str + '年', 'cnt': cnt})
+        rows = db.execute('''
+            SELECT strftime('%Y', received_at) as period, COUNT(*) as cnt
+            FROM incidents WHERE received_at >= ?
+            GROUP BY period ORDER BY period
+        ''', (f'{now.year-5}-01-01',)).fetchall()
+        trend = [{'label': r['period'] + '年', 'cnt': r['cnt']} for r in rows]
     elif dim == 'day':
-        for i in range(29, -1, -1):
-            d = now - datetime.timedelta(days=i)
-            day_str = d.isoformat()
-            cnt = db.execute(
-                "SELECT COUNT(*) as cnt FROM incidents WHERE date(received_at)=?", (day_str,)
-            ).fetchone()['cnt']
-            trend.append({'label': day_str[5:], 'cnt': cnt})
+        rows = db.execute('''
+            SELECT date(received_at) as period, COUNT(*) as cnt
+            FROM incidents WHERE received_at >= ?
+            GROUP BY period ORDER BY period
+        ''', ((now - datetime.timedelta(days=30)).isoformat(),)).fetchall()
+        trend = [{'label': r['period'][5:], 'cnt': r['cnt']} for r in rows]
     else:
-        for i in range(5, -1, -1):
-            y = now.year
-            m = now.month - i
-            while m <= 0:
-                m += 12
-                y -= 1
-            month_str = "{y}-{m:02d}"
-            cnt = db.execute(
-                "SELECT COUNT(*) as cnt FROM incidents WHERE strftime('%Y-%m', received_at)=?", (month_str,)
-            ).fetchone()['cnt']
-            trend.append({'label': month_str, 'cnt': cnt})
+        rows = db.execute('''
+            SELECT strftime('%Y-%m', received_at) as period, COUNT(*) as cnt
+            FROM incidents WHERE received_at >= ?
+            GROUP BY period ORDER BY period
+        ''', (f'{now.year-1}-{now.month:02d}-01',)).fetchall()
+        trend = [{'label': r['period'], 'cnt': r['cnt']} for r in rows]
 
     # ====== 模块2：各单位接警量排名（基于incidents表的assigned_unit） ======
     unit_stats = db.execute('''
@@ -770,14 +763,27 @@ def command_stats():
         'today_cnt': today_cnt,
         'month_cnt': month_cnt,
         'trend': trend,
-        'unit_stats': [{'unit': r['assigned_unit'], 'cnt': r['cnt']} for r in unit_stats],
+        'unit_stats': [{'unit': r['assigned_unit'], 'cnt': r['cnt']} for r in unit_stats if r['assigned_unit'] != '室'],
         'return_cnt': return_stats,
         'forwarded_cnt': forwarded_stats,
         'total_for_pct': total_incidents if total_incidents > 0 else 1,
         'return_reasons': [{'reason': r['return_reason'], 'cnt': r['cnt']} for r in return_reasons],
         'forward_targets': [{'target': r['forward_to'], 'cnt': r['cnt']} for r in forward_targets],
         'type_stats': [{'type': r['incident_type'], 'cnt': r['cnt']} for r in type_stats],
-    }
+    
+
+        'closed_total': 0,
+        'unit_close_stats': [],
+        'avg_duration': 0,
+        'unit_duration': [],
+        'weather_stats': [],
+        'unit_details': [],
+        'current_month_cnt': 0,
+        'last_month_cnt': 0,
+        'last_year_cnt': 0,
+        'date_from': '',
+        'date_to': '',
+}
 
     return render_template('command_stats.html', stats=stats_data, dim=dim)
 

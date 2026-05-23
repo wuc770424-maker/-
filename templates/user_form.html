@@ -37,6 +37,8 @@
                 <option value="四中队" {% if user and user.unit == '四中队' %}selected{% endif %}>四中队</option>
                 <option value="机动队" {% if user and user.unit == '机动队' %}selected{% endif %}>机动队</option>
                 <option value="事故队" {% if user and user.unit == '事故队' %}selected{% endif %}>事故队</option>
+                <option value="指挥中心" {% if user and user.unit == '指挥中心' %}selected{% endif %}>指挥中心</option>
+                <option value="数据统计" {% if user and user.unit == '数据统计' %}selected{% endif %}>数据统计</option>
             </select>
         </div>
         <script>
@@ -44,7 +46,7 @@
             var roleSelect = document.getElementById('role-select');
             var unitField = document.getElementById('unit-field');
             function toggleUnit() {
-                var show = (roleSelect.value === 'dispatcher' || roleSelect.value === 'officer');
+                var show = (roleSelect.value === 'dispatcher' || roleSelect.value === 'officer' || roleSelect.value === 'statistician');
                 unitField.style.display = show ? 'block' : 'none';
             }
             roleSelect.addEventListener('change', toggleUnit);

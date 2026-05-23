@@ -115,6 +115,36 @@
 
 {% endblock %}
 
+
+
+<!-- ===== 单位数据明细统计 ===== -->
+<div style="position:relative;z-index:10;margin-top:10px;background:rgba(0,20,50,0.75);border:1px solid rgba(0,160,230,0.35);padding:10px;">
+  <div style="font-size:13px;font-weight:700;letter-spacing:2px;color:#00d4ff;margin-bottom:8px;border-bottom:1px solid rgba(0,180,255,0.2);padding-bottom:4px;">单位数据明细统计</div>
+  <div style="overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;font-size:11px;">
+      <thead>
+        <tr style="background:rgba(0,60,120,0.5);">
+          <th style="padding:5px 8px;text-align:left;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">单位</th>
+          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">总接警量</th>
+          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">已结案</th>
+          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">结案率</th>
+          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">平均处理时长(h)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in stats.unit_details %}
+        <tr style="border-bottom:1px solid rgba(0,180,255,0.1);">
+          <td style="padding:4px 8px;color:#c0e8ff;">{{ u.unit }}</td>
+          <td style="padding:4px 8px;text-align:center;color:#fff;">{{ u.total }}</td>
+          <td style="padding:4px 8px;text-align:center;color:#6f6;">{{ u.closed }}</td>
+          <td style="padding:4px 8px;text-align:center;color:#6cf;">{{ u.rate }}%</td>
+          <td style="padding:4px 8px;text-align:center;color:#fa0;">{{ u.hours }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% block scripts %}
 <script>
 (function loadChartJS(urls, idx) {

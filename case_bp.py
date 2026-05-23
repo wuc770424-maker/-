@@ -461,6 +461,8 @@ def case_archive():
     """来队备案"""
     if not session.get('logged_in'):
         return redirect(url_for('login'))
+    if not require_role(('command', 'officer', 'dispatcher', 'clerk', 'video_officer', 'admin')):
+        return redirect(url_for('index'))
     db = get_db()
     if request.method == 'POST':
         data = request.form.to_dict()
