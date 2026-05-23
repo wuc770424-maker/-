@@ -758,6 +758,46 @@ def dispatch_incident(iid):
 
     return redirect(url_for('incident.incident_detail', iid=iid))
 
+@bp.route('/incident/<int:iid>/dispatch_group', methods=['POST'])
+def dispatch_group(iid):
+    """调度员直接派发给办案组（组内所有民警可见）"""
+    if not session.get('logged_in'):
+        return redirect(url_for('login'))
+    if not require_role(('dispatcher', 'admin')):
+        return redirect(url_for('index'))
+
+    group_name = request.form.get('group_name', '').strip()
+    if not group_name:
+        flash('请选择办案组', 'error')
+        return redirect(url_for('incident.my_dispatches'))
+
+    db = get_db()
+    inc = db.execute('SELECT * FROM incidents WHERE id=?', (iid,)).fetchone()
+    if not inc or inc['status'] not in ('unit_assigned', 'dispatched'):
+        flash('仅待派单的警情可以派发给办案组', 'error')
+        return redirect(url_for('incident.my_dispatches'))
+
+    archive_no = gen_archive_no(inc['received_at'])
+    try:
+        db.execute('''
+            UPDATE incidents
+            SET status='dispatched', dispatched_to=NULL, dispatched_unit=?,
+                dispatched_at=datetime('now','localtime'), archive_no=?,
+                accepted_at=NULL
+            WHERE id=?
+        ''', (group_name, archive_no, iid))
+        db.execute('''
+            INSERT INTO incident_logs (incident_id, action, detail, operator_id)
+            VALUES (?, ?, ?, ?)
+        ''', (iid, '派发办案组', f'派发给 {group_name}', session['user_id']))
+        db.commit()
+        flash(f'已成功派发给 {group_name} ！', 'success')
+    except Exception as e:
+        flash(f'派发失败：{str(e)}', 'error')
+
+    return redirect(url_for('incident.my_dispatches'))
+
+
 @bp.route('/incident/<int:iid>/unit_transfer', methods=['POST'])
 def unit_transfer(iid):
     """办案组间流转（待接单情景可转至其他办案组）"""
@@ -828,14 +868,19 @@ def accept_incident(iid):
 
     # 只有被派发给自己的才能接单（admin 除外）
     if session.get('role') != 'admin' and inc['dispatched_to'] != session['user_id']:
-        flash('该警情未派发给您', 'error')
-        
-        return redirect(url_for('incident.my_dispatches'))
+        if inc['dispatched_to'] is not None or inc['dispatched_unit'] is None:
+            flash('该警情未派发给您', 'error')
+            return redirect(url_for('incident.my_dispatches'))
+        user_unit = session.get('unit', '')
+        if not user_unit or inc['dispatched_unit'] != user_unit:
+            flash('该警情未派发给您的办案组', 'error')
+            return redirect(url_for('incident.my_dispatches'))
 
     db.execute('''
-        UPDATE incidents SET status='accepted', accepted_at=CURRENT_TIMESTAMP
+        UPDATE incidents SET status='accepted', accepted_at=CURRENT_TIMESTAMP,
+            dispatched_to=?
         WHERE id=? AND status='dispatched'
-    ''', (iid,))
+    ''', (session['user_id'], iid))
     db.execute('''
         INSERT INTO incident_logs (incident_id, action, detail, operator_id)
         VALUES (?, ?, ?, ?)
@@ -1167,18 +1212,30 @@ def my_dispatches():
         sql += ' ORDER BY CASE WHEN i.dispatched_at IS NULL THEN 1 ELSE 0 END, i.dispatched_at DESC, i.received_at DESC LIMIT 200'
         incidents = db.execute(sql, params).fetchall()
     else:
-        # officer：看派给自己的，同时带办理案组名
-        # 过滤掉已结案(closed)和已定责(archived)的案件，这些在"我的案件"中查看
-        incidents = db.execute('''
-            SELECT i.*, u.username as creator_name, u2.username as dispatched_to_name,
-                   u2.unit as dispatched_group_name
-            FROM incidents i
-            JOIN users u ON i.created_by=u.id
-            LEFT JOIN users u2 ON i.dispatched_to=u2.id
-            WHERE i.dispatched_to=?
-              AND i.status NOT IN ('closed', 'archived')
-            ORDER BY i.received_at DESC LIMIT 100
-        ''', (session['user_id'],)).fetchall()
+        # 办案组民警：看派给自己或派给本组的
+        my_unit = session.get('unit', '')
+        if my_unit.startswith('事故队-'):
+            incidents = db.execute('''
+                SELECT i.*, u.username as creator_name, u2.username as dispatched_to_name,
+                       u2.unit as dispatched_group_name
+                FROM incidents i
+                JOIN users u ON i.created_by=u.id
+                LEFT JOIN users u2 ON i.dispatched_to=u2.id
+                WHERE (i.dispatched_to=? OR (i.dispatched_unit=? AND i.dispatched_to IS NULL))
+                  AND i.status NOT IN ('closed', 'archived')
+                ORDER BY i.received_at DESC LIMIT 100
+            ''', (session['user_id'], my_unit)).fetchall()
+        else:
+            incidents = db.execute('''
+                SELECT i.*, u.username as creator_name, u2.username as dispatched_to_name,
+                       u2.unit as dispatched_group_name
+                FROM incidents i
+                JOIN users u ON i.created_by=u.id
+                LEFT JOIN users u2 ON i.dispatched_to=u2.id
+                WHERE i.dispatched_to=?
+                  AND i.status NOT IN ('closed', 'archived')
+                ORDER BY i.received_at DESC LIMIT 100
+            ''', (session['user_id'],)).fetchall()
     
     # 计算各状态数量（仅调度员需要），4种状态合并1次查询
     if role == 'dispatcher' and my_unit:

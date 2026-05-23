@@ -209,9 +209,44 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header bg-warning text-dark">
-        <h5 class="modal-title">👮 派发给民警 - {{ inc.incident_number }}</h5>
+        <h5 class="modal-title">👮 派发办案组 - {{ inc.incident_number }}</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
+      {% if inc.assigned_unit == '事故队' %}
+      <form method="post" action="{{ url_for('incident.dispatch_group', iid=inc.id) }}">
+        <div class="modal-body">
+          <p class="text-muted mb-3">请选择派发给哪个办案组</p>
+          <div class="mb-3">
+            <label class="form-label">选择办案组</label>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              <button type="button" class="btn btn-outline-primary group-btn"
+                data-group="事故队-三组" onclick="selectGroup(this)">三组</button>
+              <button type="button" class="btn btn-outline-primary group-btn"
+                data-group="事故队-四组" onclick="selectGroup(this)">四组</button>
+              <button type="button" class="btn btn-outline-primary group-btn"
+                data-group="事故队-五组" onclick="selectGroup(this)">五组</button>
+              <button type="button" class="btn btn-outline-primary group-btn"
+                data-group="事故队-六组" onclick="selectGroup(this)">六组</button>
+              <button type="button" class="btn btn-outline-primary group-btn"
+                data-group="事故队-七组" onclick="selectGroup(this)">七组</button>
+              <button type="button" class="btn btn-outline-primary group-btn"
+                data-group="事故队-八组" onclick="selectGroup(this)">八组</button>
+              <button type="button" class="btn btn-outline-primary group-btn"
+                data-group="事故队-九组" onclick="selectGroup(this)">九组</button>
+              <button type="button" class="btn btn-outline-primary group-btn"
+                data-group="事故队-追逃" onclick="selectGroup(this)">追逃</button>
+              <button type="button" class="btn btn-outline-primary group-btn"
+                data-group="事故队-自报" onclick="selectGroup(this)">自报</button>
+            </div>
+            <input type="hidden" id="group-name-{{ inc.id }}" name="group_name" value="">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+          <button type="submit" id="group-submit-{{ inc.id }}" class="btn btn-warning" disabled>选择办案组后确认派发</button>
+        </div>
+      </form>
+      {% else %}
       <form method="post" action="{{ url_for('incident.dispatch_incident', iid=inc.id) }}">
         <div class="modal-body">
           <p class="text-muted mb-3">请选择派发给哪位民警</p>
@@ -227,6 +262,7 @@
           <button type="submit" class="btn btn-warning">确认派发</button>
         </div>
       </form>
+      {% endif %}
     </div>
   </div>
 </div>
@@ -234,44 +270,58 @@
 {% endfor %}
 
 <script>
-    // 加载派发对象列表（根据当前单位的民警和辅警）
-  {% for inc in incidents %}
-  {% if is_dispatcher %}
-  fetch("{{ url_for('incident.get_officers_by_unit', unit=inc.assigned_unit) }}")
-    .then(r => r.json())
-    .then(data => {
-      const sel = document.getElementById('officer-select-{{ inc.id }}');
-      if (!sel) return;
-      sel.innerHTML = '<option value="">-- 选择办案民警 --</option>';
-      const officers = data.filter(o => o.role === 'officer' || o.role === 'dispatcher');
-      const clerks = data.filter(o => o.role === 'clerk');
-      if (officers.length > 0) {
-        const og = document.createElement('optgroup');
-        og.label = '👮 民警';
-        officers.forEach(o => {
-          const opt = document.createElement('option');
-          opt.value = o.id;
-          opt.textContent = o.username;
-          opt.className = 'text-primary';
-          og.appendChild(opt);
-        });
-        sel.appendChild(og);
-      }
-      if (clerks.length > 0) {
-        const cg = document.createElement('optgroup');
-        cg.label = '👷 辅警';
-        clerks.forEach(o => {
-          const opt = document.createElement('option');
-          opt.value = o.id;
-          opt.textContent = o.username;
-          opt.className = 'text-secondary';
-          cg.appendChild(opt);
-        });
-        sel.appendChild(cg);
-      }
-    });
-  {% endif %}
-  {% endfor %}
+// 选择办案组按钮
+function selectGroup(btn) {
+  document.querySelectorAll('.group-btn.active').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+  var modal = btn.closest('.modal');
+  var hid = modal.querySelector('input[name=group_name]');
+  var sub = modal.querySelector('[type=submit]');
+  hid.value = btn.getAttribute('data-group');
+  sub.disabled = false;
+  sub.textContent = '确认派发给 ' + btn.textContent;
+}
+
+// 加载派发对象列表（根据当前单位的民警和辅警）
+{% for inc in incidents %}
+{% if is_dispatcher %}
+{% if inc.assigned_unit != '事故队' %}
+fetch("{{ url_for('incident.get_officers_by_unit', unit=inc.assigned_unit) }}")
+  .then(r => r.json())
+  .then(data => {
+    const sel = document.getElementById('officer-select-{{ inc.id }}');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">-- 选择办案民警 --</option>';
+    const officers = data.filter(o => o.role === 'officer' || o.role === 'dispatcher');
+    const clerks = data.filter(o => o.role === 'clerk');
+    if (officers.length > 0) {
+      const og = document.createElement('optgroup');
+      og.label = '👮 民警';
+      officers.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.id;
+        opt.textContent = o.username;
+        opt.className = 'text-primary';
+        og.appendChild(opt);
+      });
+      sel.appendChild(og);
+    }
+    if (clerks.length > 0) {
+      const cg = document.createElement('optgroup');
+      cg.label = '👷 辅警';
+      clerks.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.id;
+        opt.textContent = o.username;
+        opt.className = 'text-secondary';
+        cg.appendChild(opt);
+      });
+      sel.appendChild(cg);
+    }
+  });
+{% endif %}
+{% endif %}
+{% endfor %}
   // 计算媞案组接单/结案时间
   var r = document.querySelectorAll('#dispatchesTable tbody tr');
   r.forEach(function(rr) {

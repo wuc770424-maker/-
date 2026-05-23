@@ -152,7 +152,7 @@
           <p class="text-muted small">等待单位调度派发给民警</p>
         {% elif inc.status == 'dispatched' %}
           <span class="badge bg-info fs-6">已派发</span>
-          <p class="mt-2">派发民警：<strong>{{ inc.officer_username or '?' }}</strong></p>
+          <p class="mt-2">{% if inc.dispatched_to %}派发民警：<strong>{{ inc.officer_username or "?" }}</strong>{% else %}办案组：<strong>{{ inc.dispatched_unit }}</strong>{% endif %}</p>
           {% if inc.archive_no %}<p class="mt-1"><strong>档案号：</strong>{{ inc.archive_no }}</p>{% endif %}
           <p class="text-muted small">派发单位：{{ inc.dispatched_unit or inc.assigned_unit }}</p>
           <p class="text-muted small">派发时间：{{ inc.dispatched_at }}</p>
@@ -312,8 +312,8 @@
     {% endif %}
 
     <!-- 接单操作（officer）-->
-    {% if inc.status == 'dispatched' and session.get('role') in ('officer', 'admin') %}
-    {% if inc.dispatched_to == session.get('user_id') or session.get('role') == 'admin' %}
+    {% if inc.dispatched_to == session.get('user_id') or session.get('role') == 'admin' or (not inc.dispatched_to and inc.dispatched_unit and inc.dispatched_unit == session.get('unit')) %}
+    {% if inc.dispatched_to == session.get('user_id') or session.get('role') == 'admin' or (not inc.dispatched_to and inc.dispatched_unit and inc.dispatched_unit == session.get('unit')) %}
     <div class="card mb-3">
       <div class="card-header bg-info text-white">民警接单</div>
       <div class="card-body">
