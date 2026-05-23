@@ -93,7 +93,7 @@
     {% for r in records %}
     <tr>
       <td>{{ r['record_date'][:10] if r['record_date'] else '-' }}</td>
-      <td>{{ r['accident_time'][:16] if r['accident_time'] else '-' }}</td>
+      <td>{{ r['accident_time'][:16].replace('T', ' ') if r['accident_time'] else '-' }}</td>
       <td>{{ r['reporter_name'] }}</td>
       <td>{{ r['reporter_phone'] or '-' }}</td>
       <td>{{ r['accident_location'][:15] if r['accident_location'] else '-' }}{% if r['accident_location'] and r['accident_location']|length > 15 %}…{% endif %}</td>

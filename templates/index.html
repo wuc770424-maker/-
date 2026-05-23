@@ -46,7 +46,7 @@
 {% for c in cases %}
 <tr>
 <td><span class="badge bg-primary">{{ c['case_number'] }}</span></td>
-<td>{{ c['accident_time'] }}</td>
+<td>{{ c['accident_time'].replace('T', ' ') if c['accident_time'] else '-' }}</td>
 <td><span title="{{ c['accident_location'] }}" style="white-space:nowrap; overflow:hidden;text-overflow:ellipsis;max-width:150px;">{{ c['accident_location'][:30] }}...</span></td>
 <td><span class="badge bg-{{ 'warning' if c['case_status']=='under_investigation' else 'info' if c['case_status']=='assigned' else 'success' }}">
     {{ {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'}[c['case_status']] }}

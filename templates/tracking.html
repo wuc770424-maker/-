@@ -200,7 +200,7 @@ function renderTable(data) {
         var dsp = c.assigned_team ? "[" + c.assigned_team + "]" : "-";
     html += "<tr>";
     html += '<td><a class="case-id-link" href="#" onclick="showTrajectory(' + c.id + ')">' + c.case_number + '</a></td>';
-        html += "<td>" + (c.accident_time || "-") + "</td>";
+        html += "<td>" + (c.accident_time ? c.accident_time.replace("T", " ") : "-") + "</td>";
         html += "<td>" + (c.accident_location || "-") + "</td>";
         html += "<td>" + dsp + "</td>";
         html += "<td>" + (c.holder || "-") + "</td>";

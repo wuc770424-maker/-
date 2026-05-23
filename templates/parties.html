@@ -94,7 +94,7 @@
 <div class="card-header">📋 案件信息</div>
 <div class="card-body">
 <p><strong>案号：</strong>{{ case['case_number'] }}</p>
-<p><strong>事故时间：</strong>{{ case['accident_time'] }}</p>
+<p><strong>事故时间：</strong>{{ case['accident_time'].replace('T', ' ') if case['accident_time'] else '-' }}</p>
 <p><strong>地点：</strong>{{ case['accident_location'] }}</p>
 {% if case['description'] %}
 <p class="mt-3"><strong>案情描述：</strong><br>{{ case['description'] }}</p>

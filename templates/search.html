@@ -139,7 +139,7 @@
         {% for c in cases %}
         <tr>
           <td><span class="badge bg-primary">{{ c['case_number'] }}</span></td>
-          <td>{{ c['accident_time'] }}</td>
+          <td>{{ c['accident_time'].replace('T', ' ') if c['accident_time'] else '-' }}</td>
           <td title="{{ c['accident_location'] }}">
             {{ (c['accident_location'] or '')[:30] }}
             {% if (c['accident_location'] or '')|length > 30 %}...{% endif %}
@@ -285,7 +285,7 @@ document.getElementById('platePeriodForm').addEventListener('submit', function(e
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><span class="badge bg-primary">${c.case_number}</span></td>
-          <td>${c.accident_time}</td>
+          <td>${c.accident_time ? c.accident_time.replace('T', ' ') : '-'}</td>
           <td>${c.accident_location || '-'}</td>
           <td><span class="badge bg-secondary">${typeMap[c.case_type] || c.case_type}</span></td>
           <td><span class="badge bg-info">${statusMap[c.case_status] || c.case_status}</span></td>

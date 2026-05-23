@@ -50,7 +50,7 @@
       {% for r in results %}
       <tr>
         <td><a href="{{ url_for('case.edit_case', case_id=r['id']) }}" target="_blank">{{ r['case_number'] }}</a></td>
-        <td>{{ r['accident_time'][:16] if r['accident_time'] else '-' }}</td>
+        <td>{{ r['accident_time'][:16].replace('T', ' ') if r['accident_time'] else '-' }}</td>
         <td>{{ r['accident_location'][:20] if r['accident_location'] else '-' }}{% if r['accident_location'] and r['accident_location']|length > 20 %}…{% endif %}</td>
         <td>{{ r['officer_name'] or '-' }}</td>
         <td>

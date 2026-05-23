@@ -258,7 +258,7 @@ function removePartyRow(btn) {
 {% for c in cases %}
 <tr{% if c['id'] in stale_case_ids %} class="table-warning"{% endif %}>
 <td>{{ c['case_number'] }}</td>
-<td>{{ c['accident_time'] }}</td>
+<td>{{ c['accident_time'].replace('T', ' ') if c['accident_time'] else '-' }}</td>
 <td>{{ c['accident_location'][:40] }}...</td>
 <td>
   <span class="badge bg-{{ 'warning' if c['case_status']=='under_investigation' else 'info' if c['case_status']=='assigned' else 'success' }}">
