@@ -1392,7 +1392,7 @@ def create_case_from_incident(iid):
     my_unit = db.execute('SELECT unit FROM users WHERE id=?', (session['user_id'],)).fetchone()
     if my_unit and my_unit['unit'] and my_unit['unit'].startswith('事故队-'):
         officers = db.execute(
-            "SELECT id, username FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? AND username!=? ORDER BY username",
+            "SELECT id, username, role FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? AND username!=? ORDER BY username",
             (my_unit['unit'], my_unit['unit'])
         ).fetchall()
     else:
