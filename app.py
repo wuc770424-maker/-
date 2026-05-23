@@ -134,10 +134,17 @@ def inject_globals():
                 defaults['my_dispatch_count'] = r2['cnt'] if r2 else 0
 
         if role == 'officer':
-            r3 = db.execute(
-                "SELECT COUNT(*) as cnt FROM incidents WHERE dispatched_to=? AND status='dispatched'",
-                (session['user_id'],)
-            ).fetchone()
+            my_unit = session.get('unit', '')
+            if my_unit.startswith('事故队-'):
+                r3 = db.execute(
+                    "SELECT COUNT(*) as cnt FROM incidents WHERE (dispatched_to=? OR (dispatched_to IS NULL AND dispatched_unit=?)) AND status='dispatched'",
+                    (session['user_id'], my_unit)
+                ).fetchone()
+            else:
+                r3 = db.execute(
+                    "SELECT COUNT(*) as cnt FROM incidents WHERE dispatched_to=? AND status='dispatched'",
+                    (session['user_id'],)
+                ).fetchone()
             defaults['officer_pending_count'] = r3['cnt'] if r3 else 0
 
     except Exception:
