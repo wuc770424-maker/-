@@ -128,12 +128,15 @@
       <th>状态</th>
       <th>档案号</th>
       <th>派发时间</th>
+      <th>接单/结案时间</th>
       <th>操作</th>
     </tr>
   </thead>
   <tbody>
   {% for inc in incidents %}
-  <tr data-dispatched-at="{{ inc.dispatched_at or '' }}" 
+  <tr data-dispatched-at="{{ inc.dispatched_at or '' }}"
+      data-accepted-at="{{ inc.accepted_at or '' }}"
+      data-case-status="{{ inc.case_status or '' }}"
       data-status="{{ inc.status }}"
       class="{{ 'table-danger' if inc.status == 'dispatched' and is_officer else ('table-warning' if inc.status == 'unit_assigned' else ('table-info' if inc.status == 'dispatched' else ('table-success' if inc.status == 'case_created' else ''))) }}">
     <td><a href="{{ url_for('incident.incident_detail', iid=inc.id) }}">{{ inc.incident_number }}</a></td>
@@ -163,8 +166,8 @@
       {% endif %}
     </td>
     <td>{{ inc.archive_no or '-' }}</td>
-
-
+    <td>{{ inc.dispatched_at or '-' }}</td>
+    <td class="duration-cell">-</td>
     <td>
       {% if inc.status == 'pending' %}
         <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-warning">派发</a>
@@ -268,5 +271,30 @@
       }
     });
   {% endif %}
-  {% endfor %}</script>
+  {% endfor %}
+  // 计算媞案组接单/结案时间
+  var r = document.querySelectorAll('#dispatchesTable tbody tr');
+  r.forEach(function(rr) {
+    var da = rr.getAttribute('data-dispatched-at');
+    var aa = rr.getAttribute('data-accepted-at');
+    var cs = rr.getAttribute('data-case-status');
+    var c = rr.querySelector('.duration-cell');
+    if (!da || !c) return;
+    var d = new Date(da.replace(' ', 'T'));
+    if (aa) {
+      var a = new Date(aa.replace(' ', 'T'));
+      var h = (a - d) / 3600000;
+      c.textContent = '接单' + (h >= 24 ? Math.floor(h/24)+'天'+(h%24).toFixed(0)+'h' : h.toFixed(1)+'h');
+    } else if (cs === 'closed') {
+      c.textContent = '已结案';
+    } else if (cs === 'case_created') {
+      c.textContent = '已建案';
+    } else {
+      var n = new Date();
+      var h = (n - d) / 3600000;
+      var days = Math.floor(h / 24);
+      c.textContent = (days > 0 ? days+'天' : '') + (h % 24).toFixed(0)+'h';
+    }
+  });
+</script>
 {% endblock %}
