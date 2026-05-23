@@ -581,10 +581,16 @@ def incident_detail(iid):
 
     # 可派发的民警列表（按接警单的 assigned_unit 过滤）
     if inc['assigned_unit']:
-        officers = db.execute(
-            "SELECT id, username, unit, role FROM users WHERE role IN ('officer','dispatcher','clerk') AND unit=? ORDER BY username",
-            (inc['assigned_unit'],)
-        ).fetchall()
+        if inc['assigned_unit'] == '事故队':
+            officers = db.execute(
+                "SELECT id, username, unit, role FROM users WHERE role IN ('officer','dispatcher','clerk') AND (unit=? OR unit LIKE ?) ORDER BY unit, username",
+                ('事故队', '事故队-%')
+            ).fetchall()
+        else:
+            officers = db.execute(
+                "SELECT id, username, unit, role FROM users WHERE role IN ('officer','dispatcher','clerk') AND unit=? ORDER BY username",
+                (inc['assigned_unit'],)
+            ).fetchall()
     else:
         officers = []
 

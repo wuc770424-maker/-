@@ -287,15 +287,15 @@
               <option value="">-- 选择民警 --</option>
               <optgroup label="👮 民警">
               {% for o in officers if o.role=='officer' %}
-              <option value="{{ o.id }}" class="text-primary">{{ o.username }}</option>
+              <option value="{{ o.id }}" class="text-primary">[{{ o.unit }}] {{ o.username }}</option>
               {% endfor %}
               {% for o in officers if o.role=='dispatcher' %}
-              <option value="{{ o.id }}" class="text-primary">{{ o.username }}</option>
+              <option value="{{ o.id }}" class="text-primary">[{{ o.unit }}] {{ o.username }}</option>
               {% endfor %}
               </optgroup>
               <optgroup label="👷 辅警">
               {% for o in officers if o.role=='clerk' %}
-              <option value="{{ o.id }}" class="text-secondary">{{ o.username }}</option>
+              <option value="{{ o.id }}" class="text-secondary">[{{ o.unit }}] {{ o.username }}</option>
               {% endfor %}
               </optgroup>
             </select>
