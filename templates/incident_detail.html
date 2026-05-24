@@ -30,6 +30,8 @@
           <tr><th>录入人</th><td>{{ inc.creator_name }}</td></tr>
           <tr><th>录入时间</th><td>{{ inc.created_at }}</td></tr>
           <tr><th>处理单位</th><td><strong>{{ inc.assigned_unit or '—' }}</strong></td></tr>
+          <tr><th>处警民警</th><td><strong>{{ inc.officer_username or '—' }}</strong></td></tr>
+          <tr><th>处理事故民警/辅警</th><td><strong>{{ inc.officer_username or '—' }}</strong></td></tr>
           {% if inc.reassign_reason %}
           <tr class="table-warning">
             <th>转派原因</th>

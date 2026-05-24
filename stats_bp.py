@@ -677,10 +677,40 @@ def command_stats():
 
     # 时间维度
     dim = request.args.get('dim', 'month')
+    start_date = request.args.get('start_date', '').strip()
+    end_date = request.args.get('end_date', '').strip()
+
+    # 构建时间筛选条件和参数
+    date_filter = ''
+    date_params = []
+    date_from_val = ''
+    date_to_val = ''
+
+    if start_date and end_date:
+        date_filter = ' AND date(received_at) >= ? AND date(received_at) <= ?'
+        date_params = [start_date, end_date]
+        date_from_val = start_date
+        date_to_val = end_date
+    elif start_date:
+        date_filter = ' AND date(received_at) >= ?'
+        date_params = [start_date]
+        date_from_val = start_date
+    elif end_date:
+        date_filter = ' AND date(received_at) <= ?'
+        date_params = [end_date]
+        date_to_val = end_date
 
     # ====== 模块1：接警总量趋势（基于incidents表的received_at） ======
     trend = []
-    if dim == 'year':
+    if start_date and end_date:
+        # 自定义时间段：按日趋势
+        rows = db.execute('''
+            SELECT date(received_at) as period, COUNT(*) as cnt
+            FROM incidents WHERE date(received_at) >= ? AND date(received_at) <= ?
+            GROUP BY period ORDER BY period
+        ''', (start_date, end_date)).fetchall()
+        trend = [{'label': r['period'][5:], 'cnt': r['cnt']} for r in rows]
+    elif dim == 'year':
         rows = db.execute('''
             SELECT strftime('%Y', received_at) as period, COUNT(*) as cnt
             FROM incidents WHERE received_at >= ?
@@ -703,49 +733,54 @@ def command_stats():
         trend = [{'label': r['period'], 'cnt': r['cnt']} for r in rows]
 
     # ====== 模块2：各单位接警量排名（基于incidents表的assigned_unit） ======
-    unit_stats = db.execute('''
-        SELECT assigned_unit, COUNT(*) as cnt
-        FROM incidents
-        WHERE assigned_unit IS NOT NULL AND assigned_unit != ''
-        GROUP BY assigned_unit
-        ORDER BY cnt DESC
-    ''').fetchall()
+    if date_filter:
+        unit_stats = db.execute(f'''
+            SELECT assigned_unit, COUNT(*) as cnt
+            FROM incidents
+            WHERE assigned_unit IS NOT NULL AND assigned_unit != '' {date_filter}
+            GROUP BY assigned_unit
+            ORDER BY cnt DESC
+        ''', date_params).fetchall()
+    else:
+        unit_stats = db.execute('''
+            SELECT assigned_unit, COUNT(*) as cnt
+            FROM incidents
+            WHERE assigned_unit IS NOT NULL AND assigned_unit != ''
+            GROUP BY assigned_unit
+            ORDER BY cnt DESC
+        ''').fetchall()
 
-    # ====== 模块4：退回/转发统计 ======
-    return_stats = db.execute('''
-        SELECT COUNT(*) as cnt FROM incidents WHERE status = 'returned'
-    ''').fetchone()['cnt']
-    forwarded_stats = db.execute('''
-        SELECT COUNT(*) as cnt FROM incidents WHERE status = 'forwarded'
-    ''').fetchone()['cnt']
-    total_incidents = db.execute('SELECT COUNT(*) as cnt FROM incidents').fetchone()['cnt']
-
-    # 退回原因统计
-    return_reasons = db.execute('''
-        SELECT return_reason, COUNT(*) as cnt
-        FROM incidents
-        WHERE status = 'returned' AND return_reason IS NOT NULL AND return_reason != ''
-        GROUP BY return_reason
-        ORDER BY cnt DESC
-    ''').fetchall()
-
-    # 转发目标统计
-    forward_targets = db.execute('''
-        SELECT forward_to, COUNT(*) as cnt
-        FROM incidents
-        WHERE status = 'forwarded' AND forward_to IS NOT NULL AND forward_to != ''
-        GROUP BY forward_to
-        ORDER BY cnt DESC
-    ''').fetchall()
+    # ====== 模块4：现场处理结案统计 ======
+    if date_filter:
+        closed_stats = db.execute(f"SELECT COUNT(*) as cnt FROM incidents WHERE case_status = 'closed' {date_filter}", date_params).fetchone()['cnt']
+        total_incidents = db.execute(f"SELECT COUNT(*) as cnt FROM incidents WHERE 1=1 {date_filter}", date_params).fetchone()['cnt']
+    else:
+        try:
+            debug_total = db.execute('SELECT COUNT(*) as cnt FROM incidents').fetchone()['cnt']
+            debug_closed = db.execute("SELECT COUNT(*) as cnt FROM incidents WHERE case_status = 'closed'").fetchone()['cnt']
+            print(f"[DEBUG] total_incidents={debug_total}, closed_stats={debug_closed}", flush=True)
+        except Exception as debug_e:
+            print(f"[DEBUG ERROR] {debug_e}", flush=True)
+        closed_stats = db.execute("SELECT COUNT(*) as cnt FROM incidents WHERE case_status = 'closed'").fetchone()['cnt']
+        total_incidents = db.execute('SELECT COUNT(*) as cnt FROM incidents').fetchone()['cnt']
 
     # ====== 模块5：事故类型分布（基于incidents表的incident_type） ======
-    type_stats = db.execute('''
-        SELECT incident_type, COUNT(*) as cnt
-        FROM incidents
-        WHERE incident_type IS NOT NULL AND incident_type != ''
-        GROUP BY incident_type
-        ORDER BY cnt DESC
-    ''').fetchall()
+    if date_filter:
+        type_stats = db.execute(f'''
+            SELECT incident_type, COUNT(*) as cnt
+            FROM incidents
+            WHERE incident_type IS NOT NULL AND incident_type != '' {date_filter}
+            GROUP BY incident_type
+            ORDER BY cnt DESC
+        ''', date_params).fetchall()
+    else:
+        type_stats = db.execute('''
+            SELECT incident_type, COUNT(*) as cnt
+            FROM incidents
+            WHERE incident_type IS NOT NULL AND incident_type != ''
+            GROUP BY incident_type
+            ORDER BY cnt DESC
+        ''').fetchall()
 
     # 接警总量（用于顶部卡片）
     today_cnt = db.execute(
@@ -756,18 +791,55 @@ def command_stats():
         "SELECT COUNT(*) as cnt FROM incidents WHERE received_at >= ?", (month_start,)
     ).fetchone()['cnt']
 
+    # 本月现场处理结案数
+    month_closed = db.execute(
+        "SELECT COUNT(*) as cnt FROM incidents WHERE case_status='closed' AND received_at >= ?", (month_start,)
+    ).fetchone()['cnt']
+
+    # 各单位现场处理结案统计
+    if date_filter:
+        closed_by_unit = db.execute(f'''
+            SELECT assigned_unit, COUNT(*) as cnt
+            FROM incidents
+            WHERE case_status = 'closed' AND assigned_unit IS NOT NULL AND assigned_unit != '' {date_filter}
+            GROUP BY assigned_unit
+            ORDER BY cnt DESC
+        ''', date_params).fetchall()
+    else:
+        closed_by_unit = db.execute('''
+            SELECT assigned_unit, COUNT(*) as cnt
+            FROM incidents
+            WHERE case_status = 'closed' AND assigned_unit IS NOT NULL AND assigned_unit != ''
+            GROUP BY assigned_unit
+            ORDER BY cnt DESC
+        ''').fetchall()
+
     # ====== 单位数据明细统计 ======
-    unit_details = db.execute('''
-        SELECT i.assigned_unit as unit,
-               COUNT(*) as total,
-               SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) as closed,
-               ROUND(CAST(SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) AS REAL) / CAST(COUNT(*) AS REAL) * 100, 1) as rate
-        FROM incidents i
-        LEFT JOIN cases c ON i.case_id = c.id
-        WHERE i.assigned_unit IS NOT NULL AND i.assigned_unit != '' AND i.assigned_unit != '室' AND i.assigned_unit != '1楼'
-        GROUP BY i.assigned_unit
-        ORDER BY total DESC
-    ''').fetchall()
+    if date_filter:
+        unit_details = db.execute(f'''
+            SELECT i.assigned_unit as unit,
+                   COUNT(*) as total,
+                   SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) as closed,
+                   ROUND(CAST(SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) AS REAL) / CAST(COUNT(*) AS REAL) * 100, 1) as rate
+            FROM incidents i
+            LEFT JOIN cases c ON i.case_id = c.id
+            WHERE i.assigned_unit IS NOT NULL AND i.assigned_unit != '' AND i.assigned_unit != '室' AND i.assigned_unit != '1楼'
+              AND date(i.received_at) >= ? AND date(i.received_at) <= ?
+            GROUP BY i.assigned_unit
+            ORDER BY total DESC
+        ''', date_params if len(date_params) == 2 else [start_date or '2000-01-01', end_date or now.isoformat()]).fetchall()
+    else:
+        unit_details = db.execute('''
+            SELECT i.assigned_unit as unit,
+                   COUNT(*) as total,
+                   SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) as closed,
+                   ROUND(CAST(SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) AS REAL) / CAST(COUNT(*) AS REAL) * 100, 1) as rate
+            FROM incidents i
+            LEFT JOIN cases c ON i.case_id = c.id
+            WHERE i.assigned_unit IS NOT NULL AND i.assigned_unit != '' AND i.assigned_unit != '室' AND i.assigned_unit != '1楼'
+            GROUP BY i.assigned_unit
+            ORDER BY total DESC
+        ''').fetchall()
     unit_details_list = []
     for r in unit_details:
         unit_details_list.append({
@@ -784,11 +856,11 @@ def command_stats():
         'month_cnt': month_cnt,
         'trend': trend,
         'unit_stats': [{'unit': r['assigned_unit'], 'cnt': r['cnt']} for r in unit_stats if r['assigned_unit'] != '室' and r['assigned_unit'] != '1楼'],
-        'return_cnt': return_stats,
-        'forwarded_cnt': forwarded_stats,
+        'closed_cnt': closed_stats,
+        'month_closed_cnt': month_closed,
         'total_for_pct': total_incidents if total_incidents > 0 else 1,
-        'return_reasons': [{'reason': r['return_reason'], 'cnt': r['cnt']} for r in return_reasons],
-        'forward_targets': [{'target': r['forward_to'], 'cnt': r['cnt']} for r in forward_targets],
+        'closed_by_unit': [{'unit': r['assigned_unit'], 'cnt': r['cnt']} for r in closed_by_unit],
+        'closed_rate': round(closed_stats / total_incidents * 100, 1) if total_incidents > 0 else 0,
         'type_stats': [{'type': r['incident_type'], 'cnt': r['cnt']} for r in type_stats],
     
 
@@ -801,11 +873,13 @@ def command_stats():
         'current_month_cnt': 0,
         'last_month_cnt': 0,
         'last_year_cnt': 0,
-        'date_from': '',
-        'date_to': '',
+        'date_from': date_from_val,
+        'date_to': date_to_val,
 }
 
-    return render_template('command_stats.html', stats=stats_data, dim=dim)
+
+    return render_template('command_stats.html', stats=stats_data, dim=dim,
+                          start_date=date_from_val, end_date=date_to_val)
 
 @bp.route('/api/location_stats')
 def api_location_stats():

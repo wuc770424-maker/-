@@ -87,14 +87,16 @@
 </a>
 {% endif %}
 {% if session.get('role') in ('command', 'reviewer', 'admin') %}
-<a href="{{ url_for('stats.command_stats') }}" class="nav-link {% if request.endpoint == 'command_stats' %}active{% endif %}"><i class="fas fa-chart-bar"></i> 指挥中心统计</a>
+  {% if not session.get('unit', '').startswith('事故队-') %}
+  <a href="{{ url_for('stats.command_stats') }}" class="nav-link {% if request.endpoint == 'command_stats' %}active{% endif %}"><i class="fas fa-chart-bar"></i> 指挥中心统计</a>
+  {% endif %}
 {% endif %}
 {% if session.get('role') in ('officer', 'reviewer', 'admin', 'statistician') and not session.get('unit', '').startswith('\u4e8b\u6545\u961f-') %}
 <a href="{{ url_for('stats.stats') }}" class="nav-link {% if request.endpoint == 'stats.stats' %}active{% endif %}"><i class="fas fa-chart-pie"></i> 案件统计</a>
 {% endif %}
-{% if session.get('role') in ('officer', 'admin') %}
-<a href="{{ url_for('stats.group_stats') }}" class="nav-link {% if request.endpoint == 'group_stats' %}active{% endif %}"><i class="fas fa-chart-line"></i> 办案组统计</a>
-{% endif %}
+  {% if session.get('role') in ('officer', 'admin') and not session.get('unit', '').startswith('事故队-') %}
+  <a href="{{ url_for('stats.group_stats') }}" class="nav-link {% if request.endpoint == 'group_stats' %}active{% endif %}"><i class="fas fa-chart-line"></i> 办案组统计</a>
+  {% endif %}
 {% if session.get('role') in ('admin', 'reviewer', 'statistician') %}
 <a href="{{ url_for('system.system_stats') }}" class="nav-link {% if request.endpoint == 'system_stats' %}active{% endif %}"><i class="fas fa-chart-simple"></i> 系统统计分析</a>
 {% endif %}

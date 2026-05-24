@@ -66,7 +66,7 @@
         } %}
         {% set value_labels = {
           'case_status': {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'},
-          'case_type': {'collision':'碰撞事故','property_damage':'财产损失事故','injury':'伤人事故','fatality':'死亡事故','multi_vehicle':'多车碰撞事故','single_vehicle':'单车事故','pedestrian':'行人事故','hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故'},
+          'case_type': {'collision':'碰撞事故','property_damage':'财产损失事故','injury':'伤人事故','fatality':'死亡事故','multi_vehicle':'多车碰撞事故','single_vehicle':'单车事故','pedestrian':'行人事故','hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故','rear_end':'追尾事故','scrape':'刮擦事故','ebike':'电动车事故','other':'其他','unknown':'其他'},
           'vehicle_impounded': {'no':'未扣留','impounded':'已扣留','released':'已放行'}
         } %}
         {% set cur_val = req.current.get(key, '') or '' %}

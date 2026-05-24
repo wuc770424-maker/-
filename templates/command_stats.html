@@ -1,294 +1,364 @@
-{% extends "base.html" %}
-{% block title %}指挥中心统计 - 江汉区交通大队案件管理系统{% endblock %}
-{% block content %}
+<!-- 指挥中心统计 - 科技大屏（独立页面） -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>指挥中心统计 - 江汉区交通大队</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <style>
-  canvas { max-height: 350px; width: 100% !important; }
-  .chart-container { margin-bottom: 2rem; }
-  #typeStatsList { font-size: 1.1rem; }
-  #typeStatsList li { padding: 4px 0; }
+/* ===== 科技大屏公共样式 ===== */
+html,body{margin:0;padding:0;height:100%;background:#040e1f;font-family:'Microsoft YaHei','PingFang SC',sans-serif;color:#c8e6ff;overflow-x:hidden;}
+.layout-wrap{display:flex;min-height:100vh;}
+/* 侧边栏 */
+.sidebar{width:200px;min-width:200px;flex-shrink:0;background:linear-gradient(180deg,#0a1628 0%,#0d1f3c 50%,#0a1e40 100%);border-right:1px solid rgba(0,180,255,0.15);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:100;}
+.sidebar h5{font-size:18px;font-weight:900;line-height:1.4;text-align:center;border:2px solid rgba(0,180,255,0.4);border-radius:6px;padding:6px 4px;margin-bottom:10px;color:#c8e6ff;letter-spacing:1px;}
+.sidebar .nav-link{color:#6a9abe;font-size:15px;margin:3px 6px;padding:6px 8px;border-radius:4px;display:block;text-decoration:none;transition:all .2s;}
+.sidebar .nav-link:hover{background:rgba(0,180,255,0.1);color:#00d4ff;}
+.sidebar .nav-link.active{background:rgba(0,180,255,0.15);color:#00d4ff;border-left:2px solid #00d4ff;}
+.sidebar .sb-footer{color:#3a5a7a;font-size:0.88rem;margin-top:12px;padding:0 6px;}
+/* 主体 */
+.main-content{flex:1;padding:0 14px 20px;position:relative;overflow-x:hidden;min-width:0;}
+.main-content::before{content:'';position:fixed;top:0;left:200px;right:0;bottom:0;background-image:linear-gradient(rgba(0,180,255,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,180,255,0.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+.main-content::after{content:'';position:fixed;top:0;left:200px;right:0;height:3px;background:linear-gradient(90deg,transparent,rgba(0,212,255,0.6),transparent);animation:scan 4s linear infinite;pointer-events:none;z-index:999;}
+@keyframes scan{0%{top:-3px}100%{top:100vh}}
+/* 头部 */
+.screen-header{text-align:center;padding:12px 0 6px;position:relative;z-index:10;}
+.screen-header h1{font-size:2.2rem;font-weight:700;letter-spacing:3px;margin:0;background:linear-gradient(180deg,#fff 0%,#00d4ff 60%,#0066ff 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 10px rgba(0,212,255,0.5));}
+.screen-header .sub{color:#4a9abe;font-size:0.9rem;letter-spacing:3px;margin-top:1px;}
+.screen-header .realtime{position:absolute;top:14px;left:0;font-size:0.9rem;color:#4a9abe;}
+.screen-header .hdr-right{position:absolute;top:10px;right:0;display:flex;gap:8px;align-items:center;}
+/* 维度按钮 */
+.filter-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(0,40,80,0.4);border:1px solid rgba(0,180,255,0.2);border-radius:5px;padding:6px 12px;margin-bottom:10px;position:relative;z-index:10;}
+.bdim{background:rgba(0,50,100,0.5);border:1px solid rgba(0,180,255,0.4);color:#00d4ff;font-size:0.9rem;padding:2px 8px;border-radius:3px;text-decoration:none;transition:all .2s;}
+.bdim:hover,.bdim.on{background:rgba(0,180,255,0.25);color:#fff;box-shadow:0 0 6px rgba(0,212,255,0.3);}
+.bback{background:rgba(0,120,60,0.3);border:1px solid rgba(0,212,255,0.4);color:#4a9abe;font-size:0.9rem;padding:2px 10px;border-radius:3px;text-decoration:none;transition:all .2s;}
+.bback:hover{background:rgba(0,180,255,0.2);color:#00d4ff;}
+/* KPI 卡片 */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px;position:relative;z-index:2;}
+.kpi-card{background:rgba(0,18,45,0.9);border:1px solid rgba(0,180,255,0.2);border-radius:5px;padding:8px 10px;position:relative;text-align:center;}
+.kpi-card::before,.kpi-card::after,.kpi-card .cb,.kpi-card .cl{content:'';position:absolute;width:6px;height:6px;border-color:#00d4ff;border-style:solid;}
+.kpi-card::before{top:-1px;left:-1px;border-width:2px 0 0 2px;}
+.kpi-card::after{top:-1px;right:-1px;border-width:2px 2px 0 0;}
+.kpi-card .cb{bottom:-1px;right:-1px;border-width:0 2px 2px 0;}
+.kpi-card .cl{bottom:-1px;left:-1px;border-width:0 0 2px 2px;}
+.kpi-card .kl{font-size:1rem;color:#4a9abe;margin-bottom:2px;}
+.kpi-card .kv{font-size:2.4rem;font-weight:700;line-height:1;background:linear-gradient(180deg,#fff,#00d4ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 5px rgba(0,212,255,0.4));}
+.kpi-card .kv.g{background:linear-gradient(180deg,#fff,#00ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.kpi-card .kv.y{background:linear-gradient(180deg,#fff,#ffd700);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.kpi-card .kv.r{background:linear-gradient(180deg,#fff,#ff6b6b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.kpi-card .ks{font-size:0.92rem;color:#4a9abe;margin-top:2px;}
+/* 面板 */
+.tech-panel{background:rgba(0,18,45,0.85);border:1px solid rgba(0,180,255,0.22);border-radius:5px;position:relative;z-index:2;backdrop-filter:blur(4px);display:flex;flex-direction:column;min-height:0;}
+.tech-panel::before,.tech-panel::after,.tech-panel .cr,.tech-panel .cl{content:'';position:absolute;width:8px;height:8px;border-color:#00d4ff;border-style:solid;}
+.tech-panel::before{top:-1px;left:-1px;border-width:2px 0 0 2px;}
+.tech-panel::after{top:-1px;right:-1px;border-width:2px 2px 0 0;}
+.tech-panel .cr{bottom:-1px;right:-1px;border-width:0 2px 2px 0;}
+.tech-panel .cl{bottom:-1px;left:-1px;border-width:0 0 2px 2px;}
+.tech-panel .pt{font-size:0.9rem;color:#00d4ff;letter-spacing:1.5px;padding:5px 10px;border-bottom:1px solid rgba(0,180,255,0.12);display:flex;align-items:center;gap:5px;}
+.tech-panel .pt::before{content:'';display:inline-block;width:3px;height:11px;background:linear-gradient(180deg,#00d4ff,#0044ff);border-radius:2px;}
+.tech-panel .pb{padding:8px 10px;}
+/* 布局 */
+.main-grid{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;position:relative;z-index:2;}
+.col-flex{display:flex;flex-direction:column;gap:8px;}
+/* 进度条 */
+.loc-item{margin-bottom:5px;}
+.loc-name{font-size:0.85rem;color:#4a9abe;display:flex;justify-content:space-between;margin-bottom:2px;}
+.loc-bar{height:5px;border-radius:3px;background:rgba(0,180,255,0.08);overflow:hidden;}
+.loc-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#0044ff,#00d4ff);box-shadow:0 0 4px rgba(0,212,255,0.4);transition:width .8s ease;}
+/* 表格 */
+.dt-table{width:100%;font-size:0.88rem;border-collapse:collapse;}
+.dt-table th{color:#00d4ff;border-bottom:1px solid rgba(0,180,255,0.25);padding:3px 4px;font-weight:400;position:sticky;top:0;background:rgba(0,18,45,0.95);}
+.dt-table td{padding:3px 4px;color:#c8e6ff;border-bottom:1px solid rgba(0,180,255,0.05);}
+.dt-table tr:hover td{background:rgba(0,180,255,0.04);}
+.dt-badge{padding:1px 6px;border-radius:3px;font-size:0.82rem;}
+.dt-badge.g{background:rgba(0,255,136,0.15);color:#00ff88;}
+.dt-badge.y{background:rgba(255,215,0,0.15);color:#ffd700;}
+.dt-badge.r{background:rgba(255,107,107,0.15);color:#ff6b6b;}
+canvas{width:100%!important;}
+select option{background:#061830;color:#c8e6ff;}
+
+/* 填充页面底部空白 */
+.main-content{flex:1;padding:0 14px 10px;position:relative;overflow-x:hidden;min-width:0;}
+.kpi-grid{margin-bottom:6px;}
+.hb-grid{margin-bottom:6px;}
+.main-grid{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;position:relative;z-index:2;}
+.col-flex{display:flex;flex-direction:column;gap:8px;}
+.tech-panel .pb{padding:6px 8px;}
+.tech-panel{background:rgba(0,18,45,0.85);border:1px solid rgba(0,180,255,0.22);border-radius:5px;position:relative;z-index:2;backdrop-filter:blur(4px);display:flex;flex-direction:column;min-height:0;}
 </style>
-<h4 class="mb-3">📊 指挥中心统计</h4>
-
-<!-- 时间维度选择器 -->
-<div class="mb-4">
-  <a href="?dim=year" class="btn btn-sm {% if dim=='year' %}btn-primary{% else %}btn-outline-primary{% endif %} me-2">按年分析</a>
-  <a href="?dim=month" class="btn btn-sm {% if dim=='month' %}btn-primary{% else %}btn-outline-primary{% endif %} me-2">按月分析</a>
-  <a href="?dim=day" class="btn btn-sm {% if dim=='day' %}btn-primary{% else %}btn-outline-primary{% endif %}">按日分析</a>
+</head>
+<body>
+<div class="layout-wrap">
+<!-- 侧边栏 -->
+<div class="sidebar">
+  <h5><img src="/static/badge.png" style="height:24px;vertical-align:middle;margin-right:4px;">江汉区交通大队<br>案件管理系统</h5>
+  <nav>
+    <a href="{{ url_for('index') }}" class="nav-link"><i class="fas fa-gavel"></i> 案件列表</a>
+    {% if session.get('role') in ('command','reviewer','admin') %}
+    <a href="{{ url_for('incident.incident_list') }}" class="nav-link"><i class="fas fa-phone-alt"></i> 接警单
+      {% if incident_pending_count > 0 %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ incident_pending_count }}</span>{% endif %}
+      {% if dispatch_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ dispatch_pending_count }}</span>{% endif %}
+    </a>
+    {% endif %}
+    {% if session.get('role') in ('officer','dispatcher','admin') %}
+    <a href="{{ url_for('incident.my_dispatches') }}" class="nav-link"><i class="fas fa-tasks"></i> 我的派单</a>
+    {% endif %}
+    {% if session.get('role') in ('clerk','officer','reviewer','admin','dispatcher') %}
+    <a href="{{ url_for('case.manage_cases') }}" class="nav-link"><i class="fas fa-pen"></i> 录入案件</a>
+    {% endif %}
+    {% if session.get('role') in ('officer','clerk','video_officer') %}
+    <a href="{{ url_for('case.my_cases') }}" class="nav-link"><i class="fas fa-folder-open"></i> 我的案件</a>
+    {% endif %}
+    {% if session.get('role') in ('video_officer','reviewer','admin') %}
+    <a href="{{ url_for('video.video_new_incident') }}" class="nav-link"><i class="fas fa-video"></i> 视频接警</a>
+    <a href="{{ url_for('video.video_incident_list') }}" class="nav-link"><i class="fas fa-clapperboard"></i> 视频接警单</a>
+    {% endif %}
+    <a href="{{ url_for('case.search_case') }}" class="nav-link"><i class="fas fa-search"></i> 案件查询</a>
+    {% if session.get('role') not in ('command',) and not session.get('unit','').startswith('事故队-') %}
+    <a href="{{ url_for('case.case_archive') }}" class="nav-link">来队备案</a>
+    {% endif %}
+    {% if session.get('role') not in ('command',) %}
+    <a href="{{ url_for('case.closed_case_review') }}" class="nav-link"><i class="fas fa-check-circle"></i> 已结案审核
+      {% if closed_review_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ closed_review_count }}</span>{% endif %}
+    </a>
+    {% endif %}
+    {% if session.get('role') in ('command','reviewer','admin') %}
+    <a href="{{ url_for('stats.command_stats') }}" class="nav-link active"><i class="fas fa-chart-bar"></i> 指挥中心统计</a>
+    {% endif %}
+    {% if session.get('role') in ('officer','reviewer','admin','statistician') and not session.get('unit','').startswith('事故队-') %}
+    <a href="{{ url_for('stats.stats') }}" class="nav-link"><i class="fas fa-chart-pie"></i> 案件统计</a>
+    {% endif %}
+    {% if session.get('role') in ('officer','admin') and not session.get('unit','').startswith('事故队-') %}
+    <a href="{{ url_for('stats.group_stats') }}" class="nav-link"><i class="fas fa-chart-line"></i> 办案组统计</a>
+    {% endif %}
+    {% if session.get('role') in ('admin','reviewer','statistician') %}
+    <a href="{{ url_for('system.system_stats') }}" class="nav-link"><i class="fas fa-chart-simple"></i> 系统统计分析</a>
+    {% endif %}
+    {% if session.get('role') in ('reviewer','admin','dispatcher','command') %}
+    <a href="{{ url_for('reconcile.reconcile_index') }}" class="nav-link"><i class="fas fa-scale-balanced"></i> 警情对账</a>
+    {% endif %}
+    {% if session.get('role') in ('reviewer','admin') %}
+    <a href="{{ url_for('case.modification_requests') }}" class="nav-link">📋 修改审批
+      {% if pending_request_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ pending_request_count }}</span>{% endif %}
+    </a>
+    {% endif %}
+    {% if session.get('role') in ('dispatcher','admin') %}
+    <a href="{{ url_for('case.case_reviews') }}" class="nav-link"><i class="fas fa-clipboard-check"></i> 定责/结案审核
+      {% if case_review_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ case_review_pending_count }}</span>{% endif %}
+    </a>
+    <a href="{{ url_for('case.file_transfer') }}" class="nav-link"><i class="fas fa-folder-open"></i> 档案借调</a>
+    {% endif %}
+    {% if session.get('role') == 'admin' %}
+    <a href="{{ url_for('user.list_users') }}" class="nav-link"><i class="fas fa-users"></i> 用户管理</a>
+    <a href="{{ url_for('system.system_settings') }}" class="nav-link"><i class="fas fa-gear"></i> 系统设置</a>
+    <a href="{{ url_for('system.operation_logs') }}" class="nav-link"><i class="fas fa-list"></i> 操作日志</a>
+    {% endif %}
+    {% if session.get('logged_in') %}
+    <div class="sb-footer">{{ session.get('username') }}({{ {'admin':'管理员','reviewer':'中队长','officer':'办案员','clerk':'录入员','command':'指挥中心','dispatcher':'调度','statistician':'统计员','video_officer':'视频快处'}.get(session.get('role'),'') }})<br>版本号：{{ app_version }}</div>
+    <a href="{{ url_for('logout') }}" class="nav-link"><i class="fas fa-sign-out-alt"></i> 退出登录</a>
+    {% endif %}
+  </nav>
 </div>
 
-<!-- 核心指标卡片 -->
-<div class="row g-3 mb-4">
-  <div class="col-md-4">
-    <div class="card border-0 shadow-sm">
-      <div class="card-body">
-        <div class="text-muted small">接警总量</div>
-        <div class="fs-3 fw-bold text-primary">{{ stats.total }}</div>
-      </div>
+<!-- 主体 -->
+<div class="main-content">
+  <!-- 头部 -->
+  <div class="screen-header">
+    <span class="realtime" id="clock"></span>
+    <div class="hdr-right">
+      <a href="{{ url_for('index') }}" class="bback">← 返回首页</a>
     </div>
+    <h1>江汉区交通大队 · 指挥中心统计</h1>
+    <div class="sub">COMMAND CENTER STATISTICS · {{ dim }}</div>
   </div>
-  <div class="col-md-4">
-    <div class="card border-0 shadow-sm">
-      <div class="card-body">
-        <div class="text-muted small">今日接警</div>
-        <div class="fs-3 fw-bold text-success">{{ stats.today_cnt }}</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-md-4">
-    <div class="card border-0 shadow-sm">
-      <div class="card-body">
-        <div class="text-muted small">本月接警</div>
-        <div class="fs-3 fw-bold text-info">{{ stats.month_cnt }}</div>
-      </div>
-    </div>
-  </div>
-</div>
 
-<!-- 第一行：接警趋势 + 事故类型分布 -->
-<div class="row g-3 mb-4">
-  <div class="col-md-7">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold">📈 接警总量趋势</div>
-      <div class="card-body" style="max-height:350px"><canvas id="trendChart"></canvas></div>
-    </div>
+  <!-- 维度切换 -->
+  <div class="filter-bar">
+    <span style="color:#4a9abe;font-size:0.88rem;">维度：</span>
+    {% for d,lb in [('year','按年'),('month','按月'),('day','按日')] %}
+    <a href="?dim={{ d }}" class="bdim {% if dim==d %}on{% endif %}">{{ lb }}</a>
+    {% endfor %}
+    <span style="color:#4a9abe;font-size:0.88rem;margin-left:8px;">时间段：</span>
+    <form style="display:flex;gap:5px;align-items:center;" method="get" action="{{ url_for('stats.command_stats') }}">
+      <input type="hidden" name="dim" value="{{ dim }}">
+      <input type="date" name="start_date" class="dark-input" value="{{ start_date or '' }}" style="padding:2px 6px;font-size:0.85rem;width:125px;">
+      <span style="color:#4a9abe;font-size:0.85rem;">~</span>
+      <input type="date" name="end_date" class="dark-input" value="{{ end_date or '' }}" style="padding:2px 6px;font-size:0.85rem;width:125px;">
+      <button type="submit" class="dark-btn" style="font-size:0.82rem;padding:2px 8px;">查询</button>
+      {% if start_date or end_date %}
+      <a href="?dim={{ dim }}" class="dark-btn" style="color:#6a9abe;font-size:0.82rem;padding:2px 8px;text-decoration:none;">清除</a>
+      {% endif %}
+    </form>
   </div>
-  <div class="col-md-5">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold">🔧 事故类型分布</div>
-      <div class="card-body" style="max-height:350px">
-        <div class="row">
-          <div class="col-5"><canvas id="typeChart"></canvas></div>
-          <div class="col-7 d-flex align-items-center">
-            <ul id="typeStatsList" class="list-unstyled mb-0 small" style="font-size:0.85rem"></ul>
+
+  <!-- KPI 卡片 -->
+  <div class="kpi-grid">
+    <div class="kpi-card"><div class="cb"></div><div class="cl"></div><div class="kl">接警总量</div><div class="kv">{{ stats.total }}</div><div class="ks">条（累计）</div></div>
+    <div class="kpi-card"><div class="cb"></div><div class="cl"></div><div class="kl">今日接警</div><div class="kv y">{{ stats.today_cnt }}</div><div class="ks">条</div></div>
+    <div class="kpi-card"><div class="cb"></div><div class="cl"></div><div class="kl">本月接警</div><div class="kv">{{ stats.month_cnt }}</div><div class="ks">条</div></div>
+    <div class="kpi-card"><div class="cb"></div><div class="cl"></div><div class="kl">现场处理结案</div><div class="kv g">{{ stats.closed_cnt }}</div><div class="ks">条</div></div>
+  </div>
+
+  <!-- 三列主体 -->
+  <div class="main-grid">
+
+    <!-- 左列：接警趋势 + 类型分布 -->
+    <div class="col-flex">
+      <div class="tech-panel" style="flex:1">
+        <div class="cr"></div><div class="cl"></div>
+        <div class="pt">接警趋势</div>
+        <div class="pb"><canvas id="trendChart" style="max-height:180px"></canvas></div>
+      </div>
+      <div class="tech-panel" style="flex:1">
+        <div class="cr"></div><div class="cl"></div>
+        <div class="pt">事故类型分布</div>
+        <div class="pb">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div style="flex:0 0 120px;"><canvas id="typeChart" style="max-height:120px"></canvas></div>
+            <ul id="typeList" style="flex:1;list-style:none;padding:0;margin:0;font-size:0.85rem;"></ul>
           </div>
         </div>
       </div>
     </div>
-  </div>
-</div>
 
-<!-- 第二行：各单位接警量排名 + 退回/转发统计 -->
-<div class="row g-3 mb-4">
-  <div class="col-md-7">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold">🏢 各单位接警量排名</div>
-      <div class="card-body" style="max-height:350px"><canvas id="unitChart"></canvas></div>
+    <!-- 中列：各单位接警量 + 现场处理结案分析 -->
+    <div class="col-flex">
+      <div class="tech-panel" style="flex:2">
+        <div class="cr"></div><div class="cl"></div>
+        <div class="pt">各单位接警量</div>
+        <div class="pb"><canvas id="unitChart" style="max-height:200px"></canvas></div>
+      </div>
+      <div class="tech-panel" style="flex:1">
+        <div class="cr"></div><div class="cl"></div>
+        <div class="pt">各单位接警排名</div>
+        <div class="pb"><canvas id="unitChart" style="max-height:280px"></canvas></div>
+      </div>
     </div>
-  </div>
-  <div class="col-md-5">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white fw-bold">🔄 退回 / 转发统计</div>
-      <div class="card-body">
-        <!-- 总量对比 -->
-        <div class="d-flex justify-content-around mb-3">
-          <div class="text-center">
-            <div class="text-muted small">退回</div>
-            <div class="fs-2 fw-bold text-warning">{{ stats.return_cnt }}</div>
-            <div class="text-muted small">{{ (stats.return_cnt / stats.total_for_pct * 100)|round(1) }}%</div>
+
+    <!-- 右列：单位明细 -->
+    <div class="col-flex">
+      <div class="tech-panel" style="flex:1">
+        <div class="cr"></div><div class="cl"></div>
+        <div class="pt">各单位明细</div>
+        <div class="pb" style="padding:0;max-height:420px;overflow-y:auto;">
+          <table class="dt-table">
+            <thead><tr><th>单位</th><th style="text-align:center">接警</th><th style="text-align:center">结案</th><th style="text-align:center">结案率</th></tr></thead>
+            <tbody>
+              {% for u in stats.unit_details %}
+              <tr>
+                <td>{{ u.unit }}</td>
+                <td style="text-align:center;font-weight:700;">{{ u.total }}</td>
+                <td style="text-align:center;color:#00ff88;">{{ u.closed }}</td>
+                <td style="text-align:center;">
+                  {% if u.total > 0 %}
+                  <span class="dt-badge {% if u.rate and u.rate >= 80 %}g{% elif u.rate and u.rate >= 50 %}y{% else %}r{% endif %}">{{ u.rate or 0 }}%</span>
+                  {% else %}-{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+  </div><!-- /main-grid -->
+  <!-- ===== 底部：现场处理结案统计 ===== -->
+  <div class="bottom-closed-section">
+    <div class="tech-panel" style="flex:1;margin-top:8px;">
+      <div class="cr"></div><div class="cl"></div>
+      <div class="pt" style="font-size:1.1rem;">现场处理结案统计</div>
+      <div class="pb">
+        <!-- 顶部三个大数字 -->
+        <div style="display:flex;gap:20px;margin-bottom:12px;">
+          <div style="text-align:center;flex:1;background:rgba(0,40,20,0.4);border:1px solid rgba(0,255,136,0.2);border-radius:8px;padding:15px 0;">
+            <div style="font-size:1rem;color:#4a9abe;margin-bottom:4px;">累计结案</div>
+            <div style="font-size:3.5rem;font-weight:700;background:linear-gradient(180deg,#fff,#00ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1.2;">
+              {{ stats.closed_cnt }}
+            </div>
+            <div style="font-size:0.9rem;color:#3a5a7a;">{{ stats.closed_rate }}% 结案率</div>
           </div>
-          <div class="text-center">
-            <div class="text-muted small">转发</div>
-            <div class="fs-2 fw-bold text-info">{{ stats.forwarded_cnt }}</div>
-            <div class="text-muted small">{{ (stats.forwarded_cnt / stats.total_for_pct * 100)|round(1) }}%</div>
+          <div style="text-align:center;flex:1;background:rgba(0,40,60,0.4);border:1px solid rgba(0,212,255,0.2);border-radius:8px;padding:15px 0;">
+            <div style="font-size:1rem;color:#4a9abe;margin-bottom:4px;">本月结案</div>
+            <div style="font-size:3.5rem;font-weight:700;background:linear-gradient(180deg,#fff,#00d4ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1.2;">
+              {{ stats.month_closed_cnt }}
+            </div>
+            <div style="font-size:0.9rem;color:#3a5a7a;">条</div>
+          </div>
+          <div style="text-align:center;flex:1;background:rgba(40,0,60,0.4);border:1px solid rgba(180,79,255,0.2);border-radius:8px;padding:15px 0;">
+            <div style="font-size:1rem;color:#4a9abe;margin-bottom:4px;">接警总量</div>
+            <div style="font-size:3.5rem;font-weight:700;background:linear-gradient(180deg,#fff,#b44fff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1.2;">
+              {{ stats.total }}
+            </div>
+            <div style="font-size:0.9rem;color:#3a5a7a;">条</div>
           </div>
         </div>
-        <!-- 环形图 -->
-        <canvas id="returnForwardChart" style="max-height:200px"></canvas>
-        <!-- 退回原因 -->
-        {% if stats.return_reasons %}
-        <div class="mt-3">
-          <div class="small fw-bold text-muted mb-1">退回原因分布</div>
-          <ul class="list-unstyled small mb-0">
-            {% for r in stats.return_reasons %}
-            <li class="d-flex justify-content-between mb-1">
-              <span>{{ r.reason }}</span>
-              <span class="text-muted">{{ r.cnt }}次</span>
-            </li>
-            {% endfor %}
-          </ul>
+        <!-- 各单位结案排名 -->
+        {% if stats.closed_by_unit %}
+        <div style="font-size:0.9rem;color:#4a9abe;margin-bottom:6px;">各单位现场处理结案</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          {% for u in stats.closed_by_unit %}
+          <div class="loc-item" style="padding:6px 10px;background:rgba(0,25,50,0.5);border-radius:4px;">
+            <div class="loc-name" style="font-size:0.85rem;margin-bottom:4px;">
+              <span>{{ u.unit }}</span>
+              <span style="color:#00ff88;font-size:1.4rem;font-weight:700;">{{ u.cnt }}</span>
+            </div>
+            <div class="loc-bar" style="height:10px;"><div class="loc-fill" style="background:linear-gradient(90deg,#004400,#00ff88);height:10px;border-radius:4px;width:{{ (u.cnt / stats.closed_cnt * 100) | int if stats.closed_cnt > 0 else 0 }}%"></div></div>
+          </div>
+          {% endfor %}
         </div>
         {% endif %}
       </div>
     </div>
   </div>
-</div>
 
-<!-- ===== 单位数据明细统计 ===== -->
-<div style="position:relative;z-index:10;margin-top:10px;background:rgba(0,20,50,0.75);border:1px solid rgba(0,160,230,0.35);padding:10px;">
-  <div style="font-size:13px;font-weight:700;letter-spacing:2px;color:#00d4ff;margin-bottom:8px;border-bottom:1px solid rgba(0,180,255,0.2);padding-bottom:4px;">单位数据明细统计</div>
-  <div style="overflow-x:auto;">
-    <table style="width:100%;border-collapse:collapse;font-size:11px;">
-      <thead>
-        <tr style="background:rgba(0,60,120,0.5);">
-          <th style="padding:5px 8px;text-align:left;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">单位</th>
-          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">总接警量</th>
-          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">已结案</th>
-          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">结案率</th>
-          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">平均处理时长(h)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for u in stats.unit_details %}
-        <tr style="border-bottom:1px solid rgba(0,180,255,0.1);">
-          <td style="padding:4px 8px;color:#c0e8ff;">{{ u.unit }}</td>
-          <td style="padding:4px 8px;text-align:center;color:#fff;">{{ u.total }}</td>
-          <td style="padding:4px 8px;text-align:center;color:#6f6;">{{ u.closed }}</td>
-          <td style="padding:4px 8px;text-align:center;color:#6cf;">{{ u.rate }}%</td>
-          <td style="padding:4px 8px;text-align:center;color:#fa0;">{{ u.hours }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-{% endblock %}
+</div><!-- /main-content -->
+</div><!-- /layout-wrap -->
 
-{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/chart.js/chart.umd.min.4.7.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chartjs-plugin-datalabels/plugin-datalabels.min.js') }}"></script>
 <script>
-(function loadChartJS(urls, idx) {
-  if (idx >= urls.length) {
-    document.getElementById('trendChart').parentElement.innerHTML = '<div class="text-danger p-3">图表库加载失败，请检查网络连接</div>';
-    return;
-  }
-  var s = document.createElement('script');
-  s.src = urls[idx];
-  s.onload = function() { initCharts(); };
-  s.onerror = function() { loadChartJS(urls, idx + 1); };
-  document.head.appendChild(s);
-})([
-  '{{ url_for('static', filename='vendor/chart.js/chart.umd.min.js') }}',
-  '{{ url_for('static', filename='vendor/chart.js/chart.umd.min.js') }}'
-], 0);
+Chart.register(ChartDataLabels);
+Chart.defaults.color="#4a9abe";
+Chart.defaults.borderColor="rgba(0,180,255,0.08)";
+Chart.defaults.font.size=10;
+var TT={backgroundColor:"rgba(4,14,31,0.95)",borderColor:"rgba(0,180,255,0.4)",borderWidth:1};
+var C=["#00d4ff","#0066ff","#00ff88","#ffd700","#ff6b6b","#b44fff","#ff9900","#00ffcc","#ff4488","#8899aa"];
+var TYPE_MAP={collision:"碰撞事故",rear_end:"追尾事故",scrape:"剐蹭事故",property_damage:"财产损失事故",injury:"伤人事故",fatality:"死亡事故",multi_vehicle:"多车碰撞事故",single_vehicle:"单车事故",hit_and_run:"逃逸事故",drunk_driving:"饮酒驾车事故",pedestrian:"行人事故",ebike:"电动车事故",other:"其他",unknown:"其他"};
 
-function initCharts() {
-  const typeLabels = {
-    'property_damage':'财产损失','injury':'伤人','fatality':'死亡',
-    'collision':'碰撞','multi_vehicle':'多车碰撞','single_vehicle':'单车',
-    'pedestrian':'行人事故','hit_and_run':'逃逸','drunk_driving':'饮酒',
-    'electric_vehicle':'电动车','ebike':'电动车',
-    'rear_end':'追尾','scrape':'刮擦'
-  };
-  const COLORS = ['#1976d2','#e65100','#c2185b','#388e3c','#fbc02d','#7b1fa2','#0288d1','#c62828','#888'];
+// 时钟
+(function(){function u(){var d=new Date(),e=document.getElementById("clock");e&&(e.textContent="时间："+d.getFullYear()+"-"+(d.getMonth()+1).toString().padStart(2,"0")+"-"+d.getDate().toString().padStart(2,"0")+" "+d.getHours().toString().padStart(2,"0")+":"+d.getMinutes().toString().padStart(2,"0")+":"+d.getSeconds().toString().padStart(2,"0"))}u();setInterval(u,1e3);})();
 
-  // 接警趋势折线图
-  try {
-    const trd = {{ stats.trend | tojson }};
-    if (trd && trd.length) {
-      new Chart(document.getElementById('trendChart'), {
-        type: 'line',
-        data: {
-          labels: trd.map(d => d.label),
-          datasets: [{
-            label: '接警量',
-            data: trd.map(d => d.cnt),
-            borderColor: '#1976d2',
-            backgroundColor: 'rgba(25,118,210,0.1)',
-            fill: true,
-            tension: 0.3,
-            pointBackgroundColor: '#1976d2',
-            pointRadius: 4,
-            pointHoverRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          plugins: { legend: { display: false } },
-          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-        }
-      });
-    } else {
-      document.getElementById('trendChart').parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
-    }
-  } catch(e) { console.error('trendChart error:', e); }
+// 接警趋势
+var trendData={{ stats.trend|tojson }};
+if(trendData&&trendData.length){
+  new Chart(document.getElementById("trendChart"),{type:"line",data:{labels:trendData.map(function(i){return i.label}),datasets:[{label:"接警量",data:trendData.map(function(i){return i.cnt}),borderColor:"#00d4ff",backgroundColor:"rgba(0,212,255,0.07)",pointBackgroundColor:"#00d4ff",pointRadius:2,fill:true,tension:.3}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:TT,datalabels:false},scales:{x:{grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",maxTicksLimit:10}},y:{beginAtZero:true,grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",precision:0}}}}});
+}
 
-  // 事故类型饼图 + 百分比列表
-  try {
-    const td = {{ stats.type_stats | tojson }};
-    if (td && td.length) {
-      const total = td.reduce((s, d) => s + d.cnt, 0);
-      new Chart(document.getElementById('typeChart'), {
-        type: 'pie',
-        data: {
-          labels: td.map(d => typeLabels[d.type] || d.type),
-          datasets: [{ data: td.map(d => d.cnt), backgroundColor: COLORS }]
-        },
-        options: { responsive: true, plugins: { legend: { display: false } } }
-      });
-      const listEl = document.getElementById('typeStatsList');
-      td.forEach((d, i) => {
-        const pct = total > 0 ? (d.cnt / total * 100).toFixed(1) : 0;
-        const color = COLORS[i % COLORS.length];
-        const li = document.createElement('li');
-        li.className = 'd-flex justify-content-between mb-1';
-        li.innerHTML = '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + color + ';margin-right:6px"></span>' + (typeLabels[d.type] || d.type) + '</span><span class="text-muted">' + pct + '%</span>';
-        listEl.appendChild(li);
-      });
-    } else {
-      document.getElementById('typeChart').parentElement.parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
-    }
-  } catch(e) { console.error('typeChart error:', e); }
+// 事故类型饼图
+var typeData={{ stats.type_stats|tojson }};
+if(typeData&&typeData.length){
+  var labels=typeData.map(function(i){return TYPE_MAP[i.type]||i.type}),data=typeData.map(function(i){return i.cnt}),total=data.reduce(function(a,b){return a+b},0);
+  new Chart(document.getElementById("typeChart"),{type:"doughnut",data:{labels:labels,datasets:[{data:data,backgroundColor:C,borderColor:"rgba(4,14,31,0.8)",borderWidth:1}]},options:{responsive:true,cutout:"55%",plugins:{legend:{display:false},tooltip:TT,datalabels:{color:"#fff",font:{weight:"bold",size:9},formatter:function(v){var p=Math.round(v/total*100);return p>8?p+"%":"";}}}}});
+  var el=document.getElementById("typeList");
+  labels.forEach(function(l,i){
+    var p=total>0?(data[i]/total*100).toFixed(1):0;
+    var li=document.createElement("li");
+    li.style.cssText="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid rgba(0,180,255,0.06);";
+    li.innerHTML='<span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+C[i%10]+';margin-right:4px;"></span>'+l+'</span><span style="color:'+C[i%10]+'">'+p+"%</span>";
+    el.appendChild(li);
+  });
+}
 
-  // 各单位接警量排名（水平柱状图）
-  try {
-    const ud = {{ stats.unit_stats | tojson }};
-    if (ud && ud.length) {
-      const barColors = [
-        '#1976d2','#1e88e5','#42a5f5','#64b5f6',
-        '#e65100','#ef6c00','#f57c00','#fb8c00',
-        '#388e3c','#43a047','#66bb6a','#7b1fa2','#c2185b'
-      ];
-      new Chart(document.getElementById('unitChart'), {
-        type: 'bar',
-        data: {
-          labels: ud.map(d => d.unit),
-          datasets: [{
-            label: '接警量',
-            data: ud.map(d => d.cnt),
-            backgroundColor: barColors.slice(0, ud.length)
-          }]
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
-        }
-      });
-    } else {
-      document.getElementById('unitChart').parentElement.innerHTML = '<div class="text-muted p-3">暂无数据</div>';
-    }
-  } catch(e) { console.error('unitChart error:', e); }
-
-  // 退回/转发环形图
-  try {
-    const rc = {{ stats.return_cnt }};
-    const fc = {{ stats.forwarded_cnt }};
-    const oc = {{ stats.total_for_pct }} - rc - fc;
-    if (rc > 0 || fc > 0) {
-      new Chart(document.getElementById('returnForwardChart'), {
-        type: 'doughnut',
-        data: {
-          labels: ['退回', '转发', '其他'],
-          datasets: [{
-            data: [rc, fc, oc > 0 ? oc : 0],
-            backgroundColor: ['#fbc02d', '#0288d1', '#e0e0e0']
-          }]
-        },
-        options: {
-          responsive: true,
-          plugins: {
-            legend: {
-              position: 'bottom',
-              labels: { boxWidth: 12, padding: 10, font: { size: 11 } }
-            }
-          }
-        }
-      });
-    } else {
-      document.getElementById('returnForwardChart').parentElement.innerHTML = '<div class="text-muted p-3">暂无退回/转发数据</div>';
-    }
-  } catch(e) { console.error('returnForwardChart error:', e); }
+// 各单位接警量
+var unitData={{ stats.unit_stats|tojson }};
+if(unitData&&unitData.length){
+  new Chart(document.getElementById("unitChart"),{type:"bar",data:{labels:unitData.map(function(i){return i.unit}),datasets:[{label:"接警量",data:unitData.map(function(i){return i.cnt}),backgroundColor:unitData.map(function(_,i){return "rgba(0,212,255,"+(0.3+i%3*0.15)+")"}),borderColor:"#00d4ff",borderWidth:1}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:TT,datalabels:{color:"#fff",font:{size:9},anchor:"end",align:"top",formatter:function(v){return v>0?v:""}}},scales:{x:{grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",maxRotation:40,font:{size:9}}},y:{beginAtZero:true,grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",precision:0}}}}});
 }
 </script>
-{% endblock %}
-
+</body>
+</html>

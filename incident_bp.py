@@ -98,9 +98,9 @@ def incident_list():
     # 构建查询条件
     cond = ''
     params = [source_filter]
-    # 待派发/已派单位/已派民警/已接单 状态的案件不受10天限制（需要及时处理）
-    if status_filter not in ('pending', 'unit_assigned', 'dispatched', 'accepted', 'returned'):
-        cond += ' AND i.received_at >= datetime(\'now\', \'-15 days\')'
+    # show_all=1 时显示全部记录，否则默认仅显示最近30天
+    if not show_all:
+        cond += ' AND i.received_at >= datetime(\'now\', \'-30 days\')'
     # 默认排除已合并的警情
     if status_filter != 'merged':
         cond += ' AND (i.merged_into IS NULL OR i.merged_into = 0)'
@@ -119,7 +119,7 @@ def incident_list():
             params.append('转派')
         elif status_filter == 'accident_team':
             # 已派事故队：已派给事故队的案件
-            cond += " AND i.assigned_unit LIKE ? AND i.status IN (?,?) AND datetime(i.dispatched_at) >= datetime('now', '-3 days')"
+            cond += " AND i.assigned_unit LIKE ? AND i.status IN (?,?) AND datetime(i.dispatched_at) >= datetime('now', '-30 days')"
             params.append('事故队%')
             params.append('unit_assigned')
             params.append('dispatched')
@@ -137,8 +137,8 @@ def incident_list():
             cond += ' AND i.status=?'
             params.append(status_filter)
     if case_status_filter:
-        # 按case_status筛选（已定责/已结案），指挥平台只能看一~四中队和机动队
-        cond += ' AND i.case_status=? AND i.assigned_unit IN (?,?,?,?,?)'
+        # 按case_status筛选（已定责/已结案），指挥平台只能看一~四中队和机动队，且只显示30天内的案件
+        cond += " AND i.case_status=? AND i.assigned_unit IN (?,?,?,?,?) AND datetime(i.received_at) >= datetime('now', '-30 days')"
         params.append(case_status_filter)
         params.extend(['一中队', '二中队', '三中队', '四中队', '机动队'])
     elif not status_filter and not case_status_filter:
@@ -177,8 +177,8 @@ def incident_list():
                u3.unit as returned_by_unit,
                c.case_number as case_number,
                COALESCE(i.case_status, c.case_status) as case_status,
-               (SELECT il.detail FROM incident_logs il WHERE il.incident_id = i.id AND il.action = '转派' ORDER BY il.created_at DESC LIMIT 1) as reassign_detail,
-               (SELECT il.operator_id FROM incident_logs il WHERE il.incident_id = i.id AND il.action = '转派' ORDER BY il.created_at DESC LIMIT 1) as reassign_operator_id
+               (SELECT il.detail FROM incident_logs il WHERE il.incident_id = i.id AND il.action IN ('转派', '流转办案组') ORDER BY il.created_at DESC LIMIT 1) as reassign_detail,
+               (SELECT il.operator_id FROM incident_logs il WHERE il.incident_id = i.id AND il.action IN ('转派', '流转办案组') ORDER BY il.created_at DESC LIMIT 1) as reassign_operator_id
         FROM incidents i
         JOIN users u1 ON i.created_by = u1.id
         LEFT JOIN users u2 ON i.dispatched_to = u2.id
@@ -824,7 +824,7 @@ def unit_transfer(iid):
 
     db = get_db()
     inc = db.execute('SELECT * FROM incidents WHERE id=?', (iid,)).fetchone()
-    if not inc or inc['status'] != 'dispatched':
+    if not inc or inc['status'] not in ('dispatched', 'accepted', 'case_created'):
         flash('仅待接单的警情可以流转', 'error')
         return redirect(url_for('incident.my_dispatches'))
 
@@ -848,7 +848,7 @@ def unit_transfer(iid):
         db.execute('''
             UPDATE incidents
             SET assigned_unit=?, dispatched_to=?, status='dispatched', dispatched_at=datetime('now','localtime'), accepted_at=NULL
-            WHERE id=? AND status='dispatched'
+            WHERE id=? AND status IN ('dispatched', 'accepted', 'case_created')
         ''', (target_unit, target_user['id'], iid))
         db.execute('''
             INSERT INTO incident_logs (incident_id, action, detail, operator_id)
@@ -889,7 +889,7 @@ def accept_incident(iid):
     db.execute('''
         UPDATE incidents SET status='accepted', accepted_at=CURRENT_TIMESTAMP,
             dispatched_to=?
-        WHERE id=? AND status='dispatched'
+        WHERE id=? AND status IN ('dispatched', 'accepted', 'case_created')
     ''', (session['user_id'], iid))
     db.execute('''
         INSERT INTO incident_logs (incident_id, action, detail, operator_id)
@@ -1158,7 +1158,8 @@ def my_dispatches():
         unit = request.args.get('unit', '').strip()
         sql = '''
             SELECT i.*, u.username as creator_name, u2.username as dispatched_to_name,
-                   u2.unit as dispatched_group_name
+                   u2.unit as dispatched_group_name,
+                   (SELECT il.detail FROM incident_logs il WHERE il.incident_id = i.id AND il.action IN ('转派', '流转办案组') ORDER BY il.created_at DESC LIMIT 1) as reassign_detail
             FROM incidents i
             JOIN users u ON i.created_by=u.id
             LEFT JOIN users u2 ON i.dispatched_to=u2.id
@@ -1179,6 +1180,7 @@ def my_dispatches():
         elif status_filter == 'pending':
             sql += " AND i.status IN ('pending', 'unit_assigned')"
         
+        sql += " AND i.received_at >= datetime('now', '-30 days')"
         sql += ' ORDER BY i.received_at DESC LIMIT 200'
         
         incidents = db.execute(sql, params).fetchall()
@@ -1188,7 +1190,8 @@ def my_dispatches():
         # 根据筛选条件构建查询
         sql = '''
             SELECT i.*, u.username as creator_name, u2.username as dispatched_to_name,
-                   u2.unit as dispatched_group_name
+                   u2.unit as dispatched_group_name,
+                   (SELECT il.detail FROM incident_logs il WHERE il.incident_id = i.id AND il.action IN ('转派', '流转办案组') ORDER BY il.created_at DESC LIMIT 1) as reassign_detail
             FROM incidents i
             JOIN users u ON i.created_by=u.id
             LEFT JOIN users u2 ON i.dispatched_to=u2.id
@@ -1214,7 +1217,7 @@ def my_dispatches():
             sql += " AND i.status IN ('closed', 'archived')"
         else:
             # 全部：显示所有非pending且已分配给本单位的案件
-            sql += " AND i.status IN ('pending', 'unit_assigned', 'dispatched', 'accepted', 'case_created')"
+            sql += " AND i.status IN ('pending', 'unit_assigned', 'dispatched', 'accepted', 'case_created') AND i.received_at >= datetime('now', '-30 days')"
 
         sql += ' ORDER BY CASE WHEN i.dispatched_at IS NULL THEN 1 ELSE 0 END, i.dispatched_at DESC, i.received_at DESC LIMIT 200'
         incidents = db.execute(sql, params).fetchall()
@@ -1230,6 +1233,7 @@ def my_dispatches():
                 LEFT JOIN users u2 ON i.dispatched_to=u2.id
                 WHERE (i.dispatched_to=? OR (i.dispatched_unit=? AND i.dispatched_to IS NULL))
                   AND i.status NOT IN ('closed', 'archived')
+                  AND i.received_at >= datetime('now', '-30 days')
                 ORDER BY i.received_at DESC LIMIT 100
             ''', (session['user_id'], my_unit)).fetchall()
         else:
@@ -1241,6 +1245,7 @@ def my_dispatches():
                 LEFT JOIN users u2 ON i.dispatched_to=u2.id
                 WHERE i.dispatched_to=?
                   AND i.status NOT IN ('closed', 'archived')
+                  AND i.received_at >= datetime('now', '-30 days')
                 ORDER BY i.received_at DESC LIMIT 100
             ''', (session['user_id'],)).fetchall()
     

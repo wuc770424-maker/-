@@ -11,7 +11,7 @@
   <strong>接警单：{{ inc.incident_number }}</strong>
   &nbsp;|&nbsp; 时间：{{ inc.received_at.replace('T', ' ') }}
   &nbsp;|&nbsp; 地点：{{ inc.location }}
-  &nbsp;|&nbsp; 类型：{% set t={'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒驾车','unknown':'其他'} %}{{ t[inc.incident_type] if inc.incident_type in t else inc.incident_type }}
+  &nbsp;|&nbsp; 类型：{% set t={'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒驾车','unknown':'其他','rear_end':'追尾','scrape':'刮擦','ebike':'电动车','other':'其他'} %}{{ t[inc.incident_type] if inc.incident_type in t else inc.incident_type }}
 </div>
 
 <div class="card">

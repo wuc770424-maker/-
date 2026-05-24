@@ -554,7 +554,13 @@ def index():
         LEFT JOIN users u2 ON c.officer_name = u2.username
         WHERE 1=1
     '''
+    show_all = request.args.get('show_all', '0') == '1'
     params = []
+    # 默认仅显示最近30天的案件（show_all=1可查看全部）
+    if not show_all:
+        thirty_days_ago = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+        sql += ' AND c.accident_time >= ?'
+        params.append(thirty_days_ago)
 
     if filters['case_number']:
         sql += ' AND c.case_number LIKE ?'
@@ -680,3 +686,8 @@ if __name__ == '__main__':
 
 
 
+    params = []
+
+    # 默认仅显示最近30天的案件（可通过搜索参数重置）
+    thirty_days_ago = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+    # thirty_days_ago is a date-only string like '2026-04-24', which works with accident_time (ISO datetime)

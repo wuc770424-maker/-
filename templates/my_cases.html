@@ -65,8 +65,8 @@
   <td>{{ c['accident_time'].replace('T', ' ') if c['accident_time'] else '-' }}</td>
   <td><span title="{{ c['accident_location'] }}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;display:inline-block;">{{ c['accident_location'][:30] }}</span></td>
   <td>
-    {% set status_labels = {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'} %}
-    {% set status_colors = {'under_investigation':'warning','assigned':'info','closed':'success'} %}
+    {% set status_labels = {'pending':'待处理','unit_assigned':'已派单位','dispatched':'已派警','accepted':'已接单','case_created':'已建案','under_investigation':'调查中','assigned':'已定责','closed':'已结案','archived':'已归档','returned':'已退回','forwarded':'已转发','rejected':'已驳回','draft':'草稿','submitted':'待审核','approved':'已批准'} %}
+    {% set status_colors = {'pending':'warning','unit_assigned':'primary','dispatched':'warning','accepted':'secondary','case_created':'success','under_investigation':'warning','assigned':'info','closed':'success','archived':'secondary','returned':'danger','forwarded':'secondary','rejected':'danger'} %}
     <span class="badge bg-{{ status_colors.get(c['case_status'], 'secondary') }}">
       {{ status_labels.get(c['case_status'], c['case_status']) }}
     </span>

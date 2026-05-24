@@ -146,7 +146,7 @@
       {% set type_labels = {'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'酒驾','ebike':'电动车','rear_end':'追尾事故','scrape':'刮擦事故','multi_vehicle':'多车碰撞'} %}
       {{ type_labels.get(inc.incident_type, inc.incident_type) }}
     </td>
-    <td>{{ (inc.dispatched_group_name.strip() if inc.dispatched_group_name else inc.dispatched_unit) or inc.assigned_unit or '--' }}</td>
+    <td>{% if inc.reassign_detail %}{{ inc.assigned_unit or '--' }}{% elif inc.status == 'unit_assigned' %}{{ session.get('username', '--') }}{% else %}{{ (inc.dispatched_group_name.strip() if inc.dispatched_group_name else inc.dispatched_unit) or '--' }}{% endif %}{% if inc.reassign_detail %}<br><small class="text-muted" style="font-size:0.75em">🔄 {{ inc.reassign_detail }}</small>{% endif %}</td>
     {% if not is_dispatcher %}
     <td>{{ inc.dispatched_to_name or '-' }}</td>
     {% endif %}
@@ -184,8 +184,8 @@
       {% elif inc.status in ('accepted', 'case_created') %}
         <span class="badge bg-success">已派发</span>
       {% endif %}
-      {% if inc.status == 'dispatched' %}
-      <button type="button" class="btn btn-sm btn-outline-info ms-1" onclick="showDispatchTransfer({{ inc.id }})">🔄 流转</button>
+      {% if inc.status in ('dispatched', 'accepted', 'case_created') %}
+      <button type="button" class="btn btn-sm btn-outline-info ms-1" data-bs-toggle="modal" data-bs-target="#transferGroupModal{{ inc.id }}">🔄 流转</button>
       {% endif %}
       {% if inc.status == 'dispatched' and is_officer %}
       <form method="post" action="{{ url_for('incident.accept_incident', iid=inc.id) }}" class="d-inline">
@@ -276,7 +276,6 @@
 
 <!-- 转派弹窗 -->
 {% for inc in incidents %}
-{% if is_dispatcher %}
 <div class="modal fade" id="transferGroupModal{{ inc.id }}" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -291,11 +290,13 @@
             <label class="form-label">目标单位 <span class="text-danger">*</span></label>
             <select name="target_unit" class="form-select" required>
               <option value="">-- 请选择目标单位 --</option>
-              <option value="一中队">一中队</option>
-              <option value="二中队">二中队</option>
-              <option value="三中队">三中队</option>
-              <option value="四中队">四中队</option>
-              <option value="机动队">机动队</option>
+              <option value="事故队-三组">三组</option>
+              <option value="事故队-四组">四组</option>
+              <option value="事故队-五组">五组</option>
+              <option value="事故队-六组">六组</option>
+              <option value="事故队-七组">七组</option>
+              <option value="事故队-八组">八组</option>
+              <option value="事故队-九组">九组</option>
             </select>
           </div>
           <div class="mb-3">
@@ -311,7 +312,6 @@
     </div>
   </div>
 </div>
-{% endif %}
 {% endfor %}
 
 <script>

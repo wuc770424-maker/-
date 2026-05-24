@@ -1,171 +1,264 @@
-{% extends "base.html" %}
-{% block title %}办案组统计 - 江汉区交通大队案件管理系统{% endblock %}
-{% block content %}
-<script src="{{ url_for('static', filename='vendor/chart.js/chart.umd.min.4.7.js') }}"></script>
+<!-- 办案组统计 - 科技大屏（独立页面） -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>办案组统计 - 江汉区交通大队</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+html,body{margin:0;padding:0;height:100%;background:#040e1f;font-family:'Microsoft YaHei','PingFang SC',sans-serif;color:#c8e6ff;overflow-x:hidden;}
+.layout-wrap{display:flex;min-height:100vh;}
+.sidebar{width:200px;min-width:200px;flex-shrink:0;background:linear-gradient(180deg,#0a1628 0%,#0d1f3c 50%,#0a1e40 100%);border-right:1px solid rgba(0,180,255,0.15);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:100;}
+.sidebar h5{font-size:17px;font-weight:900;line-height:1.4;text-align:center;border:2px solid rgba(0,180,255,0.4);border-radius:6px;padding:6px 4px;margin-bottom:10px;color:#c8e6ff;letter-spacing:1px;}
+.sidebar .nav-link{color:#6a9abe;font-size:13px;margin:3px 6px;padding:6px 8px;border-radius:4px;display:block;text-decoration:none;transition:all .2s;}
+.sidebar .nav-link:hover{background:rgba(0,180,255,0.1);color:#00d4ff;}
+.sidebar .nav-link.active{background:rgba(0,180,255,0.15);color:#00d4ff;border-left:2px solid #00d4ff;}
+.sidebar .sb-footer{color:#3a5a7a;font-size:.68rem;margin-top:12px;padding:0 6px;}
+.main-content{flex:1;padding:0 14px 20px;position:relative;overflow-x:hidden;min-width:0;}
+.main-content::before{content:'';position:fixed;top:0;left:200px;right:0;bottom:0;background-image:linear-gradient(rgba(0,180,255,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,180,255,0.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+.main-content::after{content:'';position:fixed;top:0;left:200px;right:0;height:3px;background:linear-gradient(90deg,transparent,rgba(0,212,255,0.6),transparent);animation:scan 4s linear infinite;pointer-events:none;z-index:999;}
+@keyframes scan{0%{top:-3px}100%{top:100vh}}
+.screen-header{text-align:center;padding:12px 0 6px;position:relative;z-index:10;}
+.screen-header h1{font-size:1.7rem;font-weight:700;letter-spacing:3px;margin:0;background:linear-gradient(180deg,#fff 0%,#00d4ff 60%,#0066ff 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 10px rgba(0,212,255,0.5));}
+.screen-header .sub{color:#4a9abe;font-size:.7rem;letter-spacing:3px;margin-top:1px;}
+.screen-header .realtime{position:absolute;top:14px;left:0;font-size:.7rem;color:#4a9abe;}
+.screen-header .hdr-right{position:absolute;top:10px;right:0;display:flex;gap:8px;align-items:center;}
+.filter-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(0,40,80,0.4);border:1px solid rgba(0,180,255,0.2);border-radius:5px;padding:6px 12px;margin-bottom:10px;position:relative;z-index:10;}
+.bdim{background:rgba(0,50,100,0.5);border:1px solid rgba(0,180,255,0.4);color:#00d4ff;font-size:.7rem;padding:2px 8px;border-radius:3px;text-decoration:none;transition:all .2s;}
+.bdim:hover,.bdim.on{background:rgba(0,180,255,0.25);color:#fff;box-shadow:0 0 6px rgba(0,212,255,0.3);}
+.bback{background:rgba(0,120,60,0.3);border:1px solid rgba(0,212,255,0.4);color:#4a9abe;font-size:.7rem;padding:2px 10px;border-radius:3px;text-decoration:none;transition:all .2s;}
+.bback:hover{background:rgba(0,180,255,0.2);color:#00d4ff;}
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:10px;position:relative;z-index:2;}
+.kpi-card{background:rgba(0,18,45,0.9);border:1px solid rgba(0,180,255,0.2);border-radius:5px;padding:8px 10px;position:relative;text-align:center;}
+.kpi-card::before,.kpi-card::after,.kpi-card .cb,.kpi-card .cl{content:'';position:absolute;width:6px;height:6px;border-color:#00d4ff;border-style:solid;}
+.kpi-card::before{top:-1px;left:-1px;border-width:2px 0 0 2px;}
+.kpi-card::after{top:-1px;right:-1px;border-width:2px 2px 0 0;}
+.kpi-card .cb{bottom:-1px;right:-1px;border-width:0 2px 2px 0;}
+.kpi-card .cl{bottom:-1px;left:-1px;border-width:0 0 2px 2px;}
+.kpi-card .kl{font-size:.63rem;color:#4a9abe;margin-bottom:2px;}
+.kpi-card .kv{font-size:1.8rem;font-weight:700;line-height:1;background:linear-gradient(180deg,#fff,#00d4ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 5px rgba(0,212,255,0.4));}
+.kpi-card .kv.g{background:linear-gradient(180deg,#fff,#00ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.kpi-card .kv.y{background:linear-gradient(180deg,#fff,#ffd700);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.kpi-card .kv.r{background:linear-gradient(180deg,#fff,#ff6b6b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.kpi-card .ks{font-size:.6rem;color:#4a9abe;margin-top:2px;}
+.tech-panel{background:rgba(0,18,45,0.85);border:1px solid rgba(0,180,255,0.22);border-radius:5px;position:relative;z-index:2;backdrop-filter:blur(4px);}
+.tech-panel::before,.tech-panel::after,.tech-panel .cr,.tech-panel .cl{content:'';position:absolute;width:8px;height:8px;border-color:#00d4ff;border-style:solid;}
+.tech-panel::before{top:-1px;left:-1px;border-width:2px 0 0 2px;}
+.tech-panel::after{top:-1px;right:-1px;border-width:2px 2px 0 0;}
+.tech-panel .cr{bottom:-1px;right:-1px;border-width:0 2px 2px 0;}
+.tech-panel .cl{bottom:-1px;left:-1px;border-width:0 0 2px 2px;}
+.tech-panel .pt{font-size:.72rem;color:#00d4ff;letter-spacing:1.5px;padding:5px 10px;border-bottom:1px solid rgba(0,180,255,0.12);display:flex;align-items:center;gap:5px;}
+.tech-panel .pt::before{content:'';display:inline-block;width:3px;height:11px;background:linear-gradient(180deg,#00d4ff,#0044ff);border-radius:2px;}
+.tech-panel .pb{padding:8px 10px;}
+.main-grid{display:grid;grid-template-columns:1fr 1.6fr;gap:8px;position:relative;z-index:2;}
+.col-flex{display:flex;flex-direction:column;gap:8px;}
+/* 进度条组件 */
+.prog-wrap{margin-bottom:6px;}
+.prog-label{font-size:.65rem;color:#4a9abe;display:flex;justify-content:space-between;margin-bottom:2px;}
+.prog-track{height:6px;border-radius:3px;background:rgba(0,180,255,0.08);overflow:hidden;}
+.prog-fill{height:100%;border-radius:3px;transition:width .8s ease;box-shadow:0 0 5px rgba(0,212,255,0.4);}
+canvas{width:100%!important;}
+select option{background:#061830;color:#c8e6ff;}
+</style>
+</head>
+<body>
+<div class="layout-wrap">
+<!-- 侧边栏 -->
+<div class="sidebar">
+  <h5><img src="/static/badge.png" style="height:24px;vertical-align:middle;margin-right:4px;">江汉区交通大队<br>案件管理系统</h5>
+  <nav>
+    <a href="{{ url_for('index') }}" class="nav-link"><i class="fas fa-gavel"></i> 案件列表</a>
+    {% if session.get('role') in ('command','reviewer','admin') %}
+    <a href="{{ url_for('incident.incident_list') }}" class="nav-link"><i class="fas fa-phone-alt"></i> 接警单
+      {% if incident_pending_count > 0 %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ incident_pending_count }}</span>{% endif %}
+    </a>
+    {% endif %}
+    {% if session.get('role') in ('officer','dispatcher','admin') %}
+    <a href="{{ url_for('incident.my_dispatches') }}" class="nav-link"><i class="fas fa-tasks"></i> 我的派单</a>
+    {% endif %}
+    {% if session.get('role') in ('clerk','officer','reviewer','admin','dispatcher') %}
+    <a href="{{ url_for('case.manage_cases') }}" class="nav-link"><i class="fas fa-pen"></i> 录入案件</a>
+    {% endif %}
+    {% if session.get('role') in ('officer','clerk','video_officer') %}
+    <a href="{{ url_for('case.my_cases') }}" class="nav-link"><i class="fas fa-folder-open"></i> 我的案件</a>
+    {% endif %}
+    {% if session.get('role') in ('video_officer','reviewer','admin') %}
+    <a href="{{ url_for('video.video_new_incident') }}" class="nav-link"><i class="fas fa-video"></i> 视频接警</a>
+    <a href="{{ url_for('video.video_incident_list') }}" class="nav-link"><i class="fas fa-clapperboard"></i> 视频接警单</a>
+    {% endif %}
+    <a href="{{ url_for('case.search_case') }}" class="nav-link"><i class="fas fa-search"></i> 案件查询</a>
+    {% if session.get('role') not in ('command',) and not session.get('unit','').startswith('事故队-') %}
+    <a href="{{ url_for('case.case_archive') }}" class="nav-link">来队备案</a>
+    {% endif %}
+    {% if session.get('role') not in ('command',) %}
+    <a href="{{ url_for('case.closed_case_review') }}" class="nav-link"><i class="fas fa-check-circle"></i> 已结案审核
+      {% if closed_review_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ closed_review_count }}</span>{% endif %}
+    </a>
+    {% endif %}
+    {% if session.get('role') in ('command','reviewer','admin') %}
+    <a href="{{ url_for('stats.command_stats') }}" class="nav-link"><i class="fas fa-chart-bar"></i> 指挥中心统计</a>
+    {% endif %}
+    {% if session.get('role') in ('officer','reviewer','admin','statistician') and not session.get('unit','').startswith('事故队-') %}
+    <a href="{{ url_for('stats.stats') }}" class="nav-link"><i class="fas fa-chart-pie"></i> 案件统计</a>
+    {% endif %}
+    {% if session.get('role') in ('officer','admin') and not session.get('unit','').startswith('事故队-') %}
+    <a href="{{ url_for('stats.group_stats') }}" class="nav-link active"><i class="fas fa-chart-line"></i> 办案组统计</a>
+    {% endif %}
+    {% if session.get('role') in ('admin','reviewer','statistician') %}
+    <a href="{{ url_for('system.system_stats') }}" class="nav-link"><i class="fas fa-chart-simple"></i> 系统统计分析</a>
+    {% endif %}
+    {% if session.get('role') in ('reviewer','admin','dispatcher','command') %}
+    <a href="{{ url_for('reconcile.reconcile_index') }}" class="nav-link"><i class="fas fa-scale-balanced"></i> 警情对账</a>
+    {% endif %}
+    {% if session.get('role') in ('reviewer','admin') %}
+    <a href="{{ url_for('case.modification_requests') }}" class="nav-link">📋 修改审批
+      {% if pending_request_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ pending_request_count }}</span>{% endif %}
+    </a>
+    {% endif %}
+    {% if session.get('role') in ('dispatcher','admin') %}
+    <a href="{{ url_for('case.case_reviews') }}" class="nav-link"><i class="fas fa-clipboard-check"></i> 定责/结案审核
+      {% if case_review_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ case_review_pending_count }}</span>{% endif %}
+    </a>
+    <a href="{{ url_for('case.file_transfer') }}" class="nav-link"><i class="fas fa-folder-open"></i> 档案借调</a>
+    {% endif %}
+    {% if session.get('role') == 'admin' %}
+    <a href="{{ url_for('user.list_users') }}" class="nav-link"><i class="fas fa-users"></i> 用户管理</a>
+    <a href="{{ url_for('system.system_settings') }}" class="nav-link"><i class="fas fa-gear"></i> 系统设置</a>
+    <a href="{{ url_for('system.operation_logs') }}" class="nav-link"><i class="fas fa-list"></i> 操作日志</a>
+    {% endif %}
+    {% if session.get('logged_in') %}
+    <div class="sb-footer">{{ session.get('username') }}({{ {'admin':'管理员','reviewer':'中队长','officer':'办案员','clerk':'录入员','command':'指挥中心','dispatcher':'调度','statistician':'统计员','video_officer':'视频快处'}.get(session.get('role'),'') }})<br>版本号：{{ app_version }}</div>
+    <a href="{{ url_for('logout') }}" class="nav-link"><i class="fas fa-sign-out-alt"></i> 退出登录</a>
+    {% endif %}
+  </nav>
+</div>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h4>📊 {{ unit }} - 统计分析</h4>
-  <div class="d-flex align-items-center gap-2">
+<!-- 主体 -->
+<div class="main-content">
+  <div class="screen-header">
+    <span class="realtime" id="clock"></span>
+    <div class="hdr-right">
+      <a href="{{ url_for('index') }}" class="bback">← 返回首页</a>
+    </div>
+    <h1>{{ unit }} · 办案组统计</h1>
+    <div class="sub">GROUP STATISTICS · {{ dim_label }}</div>
+  </div>
+
+  <!-- 筛选栏 -->
+  <div class="filter-bar">
     {% if is_admin and all_groups %}
-    <form method="get" class="d-flex align-items-center gap-2">
+    <span style="color:#4a9abe;font-size:.68rem;">单位：</span>
+    <form method="get" style="display:flex;align-items:center;gap:6px;margin:0">
       <input type="hidden" name="dim" value="{{ dim }}">
-      <select name="unit" class="form-select form-select-sm" onchange="this.form.submit()">
+      <select name="unit" class="form-select form-select-sm" onchange="this.form.submit()" style="background:rgba(0,25,50,0.9);border:1px solid rgba(0,180,255,0.3);color:#c8e6ff;font-size:.72rem;width:auto;">
         <option value="">所有办案组</option>
-        {% for g in all_groups %}
-        <option value="{{ g }}" {% if unit == g %}selected{% endif %}>{{ g }}</option>
-        {% endfor %}
+        {% for g in all_groups %}<option value="{{ g }}" {% if unit == g %}selected{% endif %}>{{ g }}</option>{% endfor %}
       </select>
     </form>
+    <span style="color:rgba(0,180,255,0.2);margin:0 4px;">|</span>
     {% endif %}
-    <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-sm">← 返回首页</a>
+    <span style="color:#4a9abe;font-size:.68rem;">维度：</span>
+    {% for d,lb in [('day','今日'),('week','本周'),('month','本月'),('year','全年')] %}
+    <a href="?dim={{ d }}{% if is_admin and unit %}&unit={{ unit }}{% endif %}" class="bdim {% if dim==d %}on{% endif %}">{{ lb }}</a>
+    {% endfor %}
   </div>
-</div>
 
-<!-- 时间维度切换 -->
-<div class="btn-group mb-3" role="group">
-  {% for d, label in [('day','今日'), ('week','本周'), ('month','本月'), ('year','全年')] %}
-  <a href="{{ url_for('stats.group_stats', dim=d, unit=unit if is_admin and unit != '所有办案组' else None) }}"
-     class="btn btn-sm {% if dim == d %}btn-primary{% else %}btn-outline-primary{% endif %}">{{ label }}</a>
-  {% endfor %}
-</div>
-<div class="text-muted small mb-3">{{ dim_label }}</div>
+  <!-- KPI -->
+  <div class="kpi-grid">
+    <div class="kpi-card"><div class="cb"></div><div class="cl"></div><div class="kl">接案数</div><div class="kv">{{ period_cases }}</div><div class="ks">件</div></div>
+    <div class="kpi-card"><div class="cb"></div><div class="cl"></div><div class="kl">视频接警</div><div class="kv y">{{ video_incident_cnt }}</div><div class="ks">条</div></div>
+    <div class="kpi-card"><div class="cb"></div><div class="cl"></div><div class="kl">调查中</div><div class="kv r">{{ investigating_cnt }}</div><div class="ks">件</div></div>
+    <div class="kpi-card"><div class="cb"></div><div class="cl"></div><div class="kl">已定责</div><div class="kv">{{ assigned_cnt }}</div><div class="ks">件</div></div>
+    <div class="kpi-card"><div class="cb"></div><div class="cl"></div><div class="kl">已结案</div><div class="kv g">{{ closed_cnt }}</div><div class="ks">件 · {{ closed_rate }}%</div></div>
+  </div>
 
-<!-- 核心指标卡片 -->
-<div class="row g-3 mb-3">
-  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
-    <div class="card text-white bg-primary">
-      <div class="card-body">
-        <div class="fs-2 fw-bold">{{ period_cases }}</div>
-        <div>接案数量</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
-    <div class="card text-white" style="background:#e65100">
-      <div class="card-body">
-        <div class="fs-2 fw-bold">{{ video_incident_cnt }}</div>
-        <div>视频接警</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
-    <div class="card text-white bg-warning">
-      <div class="card-body">
-        <div class="fs-2 fw-bold">{{ investigating_cnt }}</div>
-        <div>调查中</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
-    <div class="card text-white bg-info">
-      <div class="card-body">
-        <div class="fs-2 fw-bold">{{ assigned_cnt }}</div>
-        <div>已定责</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-xl-2 col-lg-3 col-md-4 col-6">
-    <div class="card text-white bg-success">
-      <div class="card-body">
-        <div class="fs-2 fw-bold">{{ closed_cnt }}</div>
-        <div>已结案</div>
-      </div>
-    </div>
-  </div>
-</div>
+  <!-- 两列布局 -->
+  <div class="main-grid">
 
-<!-- 案件状态分布 + 案件类型分布 -->
-<div class="row g-3 mb-3">
-  <div class="col-lg-5 col-md-12 col-12">
-    <div class="card">
-      <div class="card-header">案件状态分布</div>
-      <div class="card-body">
-        <div class="fs-3 fw-bold text-success">{{ closed_rate }}%</div>
-        <div class="text-muted small mt-1">结案率（(已定责+已结案) / 接案数）</div>
-        <div class="mt-2">
-          <div class="d-flex justify-content-between mb-1">
-            <span>接案数</span><span>{{ period_cases }}</span>
+    <!-- 左列：状态进度 + 类型饼图 -->
+    <div class="col-flex">
+      <div class="tech-panel">
+        <div class="cr"></div><div class="cl"></div>
+        <div class="pt">案件状态分析</div>
+        <div class="pb">
+          <div style="text-align:center;margin-bottom:10px;">
+            <div style="font-size:.62rem;color:#4a9abe;">结案率</div>
+            <div style="font-size:2.2rem;font-weight:700;background:linear-gradient(180deg,#fff,#00ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">{{ closed_rate }}%</div>
+            <div style="font-size:.6rem;color:#3a5a7a;">(已定责+已结案) / 接案数</div>
           </div>
-          <div class="progress mb-2" style="height:8px;">
-            <div class="progress-bar bg-secondary" style="width:100%"></div>
+          {% if period_cases > 0 %}
+          <div class="prog-wrap">
+            <div class="prog-label"><span>调查中</span><span>{{ investigating_cnt }}</span></div>
+            <div class="prog-track"><div class="prog-fill" style="width:{{ (investigating_cnt/period_cases*100)|round|int }}%;background:linear-gradient(90deg,#664400,#ffd700)"></div></div>
           </div>
-          <div class="d-flex justify-content-between mb-1">
-            <span>调查中</span><span>{{ investigating_cnt }}</span>
+          <div class="prog-wrap">
+            <div class="prog-label"><span>已定责</span><span>{{ assigned_cnt }}</span></div>
+            <div class="prog-track"><div class="prog-fill" style="width:{{ (assigned_cnt/period_cases*100)|round|int }}%;background:linear-gradient(90deg,#001888,#0066ff)"></div></div>
           </div>
-          <div class="progress mb-2" style="height:8px;">
-            <div class="progress-bar bg-warning" style="width:{{ (investigating_cnt / period_cases * 100) if period_cases > 0 else 0 }}%"></div>
+          <div class="prog-wrap">
+            <div class="prog-label"><span>已结案</span><span>{{ closed_cnt }}</span></div>
+            <div class="prog-track"><div class="prog-fill" style="width:{{ closed_rate|int }}%;background:linear-gradient(90deg,#003300,#00ff88)"></div></div>
           </div>
-          <div class="d-flex justify-content-between mb-1">
-            <span>已定责</span><span>{{ assigned_cnt }}</span>
-          </div>
-          <div class="progress mb-2" style="height:8px;">
-            <div class="progress-bar bg-info" style="width:{{ (assigned_cnt / period_cases * 100) if period_cases > 0 else 0 }}%"></div>
-          </div>
-          <div class="d-flex justify-content-between mb-1">
-            <span>已结案</span><span>{{ closed_cnt }}</span>
-          </div>
-          <div class="progress" style="height:8px;">
-            <div class="progress-bar bg-success" style="width:{{ closed_rate }}%"></div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="tech-panel" style="flex:1">
+        <div class="cr"></div><div class="cl"></div>
+        <div class="pt">案件类型分布</div>
+        <div class="pb">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div style="flex:0 0 120px;"><canvas id="typeChart" style="max-height:120px"></canvas></div>
+            <ul id="typeList" style="flex:1;list-style:none;padding:0;margin:0;font-size:.63rem;"></ul>
           </div>
         </div>
       </div>
     </div>
-  </div>
-  <div class="col-lg-7 col-md-12 col-12">
-    <div class="card">
-      <div class="card-header">案件类型分布</div>
-      <div class="card-body d-flex justify-content-center">
-        <div style="max-width:280px;width:100%;height:260px;">
-          <canvas id="typeChart"></canvas>
-        </div>
+
+    <!-- 右列：趋势（放大） -->
+    <div class="col-flex">
+      <div class="tech-panel" style="flex:1">
+        <div class="cr"></div><div class="cl"></div>
+        <div class="pt">案件趋势（按{{ trend_label }}）</div>
+        <div class="pb"><canvas id="trendChart"></canvas></div>
       </div>
     </div>
-  </div>
-</div>
 
-<!-- 趋势图 -->
-<div class="card mb-4">
-  <div class="card-header">案件趋势（按{{ trend_label }}）</div>
-  <div class="card-body">
-    <div style="height:240px;max-height:35vh;">
-      <canvas id="trendChart"></canvas>
-    </div>
-  </div>
-</div>
+  </div><!-- /main-grid -->
+</div><!-- /main-content -->
+</div><!-- /layout-wrap -->
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/chart.js/chart.umd.min.4.7.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/chartjs-plugin-datalabels/plugin-datalabels.min.js') }}"></script>
 <script>
-const typeCtx = document.getElementById('typeChart').getContext('2d');
-new Chart(typeCtx, {
-  type: 'pie',
-  data: {
-    labels: {{ type_labels | tojson }},
-    datasets: [{
-      data: {{ type_data | tojson }},
-      backgroundColor: ['#0d6efd','#198754','#dc3545','#ffc107','#6f42c1','#fd7e14','#20c997','#6610f2']
-    }]
-  },
-  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
-});
+Chart.register(ChartDataLabels);
+Chart.defaults.color="#4a9abe";
+Chart.defaults.borderColor="rgba(0,180,255,0.08)";
+Chart.defaults.font.size=10;
+var TT={backgroundColor:"rgba(4,14,31,0.95)",borderColor:"rgba(0,180,255,0.4)",borderWidth:1};
+var C=["#00d4ff","#0066ff","#00ff88","#ffd700","#ff6b6b","#b44fff","#ff9900","#00ffcc","#ff4488","#8899aa"];
+var TYPE_MAP={collision:"碰撞事故",rear_end:"追尾事故",scrape:"剐蹭事故",property_damage:"财产损失事故",injury:"伤人事故",fatality:"死亡事故",multi_vehicle:"多车碰撞事故",single_vehicle:"单车事故",hit_and_run:"逃逸事故",drunk_driving:"饮酒驾车事故",pedestrian:"行人事故",ebike:"电动车事故",other:"其他",unknown:"其他"};
 
-const trendCtx = document.getElementById('trendChart').getContext('2d');
-new Chart(trendCtx, {
-  type: 'line',
-  data: {
-    labels: {{ trend | map(attribute='label') | list | tojson }},
-    datasets: [{
-      label: '案件数',
-      data: {{ trend | map(attribute='cnt') | list | tojson }},
-      borderColor: '#0d6efd',
-      backgroundColor: 'rgba(13,110,253,0.1)',
-      fill: true,
-      tension: 0.3
-    }]
-  },
-  options: {
-    responsive: true,
-    maintainAspectRatio: false,
-    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
-  }
-});
+(function(){function u(){var d=new Date(),e=document.getElementById("clock");e&&(e.textContent="时间："+d.getFullYear()+"-"+(d.getMonth()+1).toString().padStart(2,"0")+"-"+d.getDate().toString().padStart(2,"0")+" "+d.getHours().toString().padStart(2,"0")+":"+d.getMinutes().toString().padStart(2,"0")+":"+d.getSeconds().toString().padStart(2,"0"))}u();setInterval(u,1e3);})();
+
+// 类型饼图
+var ts={{ type_labels|tojson }},td={{ type_data|tojson }};
+if(ts&&ts.length){
+  var tot=td.reduce(function(a,b){return a+b},0);
+  new Chart(document.getElementById("typeChart"),{type:"doughnut",data:{labels:ts,datasets:[{data:td,backgroundColor:C,borderColor:"rgba(4,14,31,0.8)",borderWidth:1}]},options:{responsive:true,cutout:"55%",plugins:{legend:{display:false},tooltip:TT,datalabels:{color:"#fff",font:{weight:"bold",size:9},formatter:function(v){var p=Math.round(v/tot*100);return p>8?p+"%":"";}}}}});
+  var el=document.getElementById("typeList");
+  ts.forEach(function(l,i){var p=tot>0?(td[i]/tot*100).toFixed(1):0;var li=document.createElement("li");li.style.cssText="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid rgba(0,180,255,0.06);";li.innerHTML='<span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:'+C[i%10]+';margin-right:4px;"></span>'+l+'</span><span style="color:'+C[i%10]+'">'+p+"%</span>";el.appendChild(li);});
+}
+
+// 趋势折线
+var tr={{ trend|tojson }};
+if(tr&&tr.length){
+  var ctx=document.getElementById("trendChart");
+  ctx.style.height="300px";
+  new Chart(ctx,{type:"line",data:{labels:tr.map(function(i){return i.label}),datasets:[{label:"案件数",data:tr.map(function(i){return i.cnt}),borderColor:"#00d4ff",backgroundColor:"rgba(0,212,255,0.07)",pointBackgroundColor:"#00d4ff",pointRadius:3,fill:true,tension:.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:TT,datalabels:{color:"#fff",font:{size:10},anchor:"end",align:"top",formatter:function(v){return v>0?v:""}}},scales:{x:{grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",maxTicksLimit:12}},y:{beginAtZero:true,grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",precision:0,stepSize:1}}}}});
+}
 </script>
-{% endblock %}
+</body>
+</html>
