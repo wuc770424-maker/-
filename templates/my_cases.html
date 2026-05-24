@@ -5,6 +5,44 @@
 <h4 class="mb-3">📁 我的案件</h4>
 <p class="text-muted">以下是您创建/接单的所有案件，便于随时查看处理状态。</p>
 
+<!-- 查询条件 -->
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-body py-2">
+    <form method="GET" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small text-muted mb-1">关键词</label>
+        <input type="text" name="keyword" class="form-control form-control-sm" placeholder="案号/地点/描述" value="{{ keyword }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted mb-1">开始日期</label>
+        <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted mb-1">结束日期</label>
+        <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small text-muted mb-1">状态</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">全部</option>
+          <option value="closed" {{ "selected" if status_filter=="closed" else "" }}>已结案</option>
+          <option value="case_created" {{ "selected" if status_filter=="case_created" else "" }}>已建案</option>
+          <option value="processing" {{ "selected" if status_filter=="processing" else "" }}>处理中</option>
+          <option value="dispatched" {{ "selected" if status_filter=="dispatched" else "" }}>已派单</option>
+          <option value="under_investigation" {{ "selected" if status_filter=="under_investigation" else "" }}>调查中</option>
+          <option value="assigned" {{ "selected" if status_filter=="assigned" else "" }}>已定责</option>
+        </select>
+      </div>
+      <div class="col-md-1">
+        <button type="submit" class="btn btn-sm btn-primary w-100">查询</button>
+      </div>
+      <div class="col-md-1">
+        <a href="{{ url_for('case.my_cases') }}" class="btn btn-sm btn-outline-secondary w-100">重置</a>
+      </div>
+    </form>
+  </div>
+</div>
+
 {% if cases %}
 <div class="table-responsive">
 <table class="table table-hover">

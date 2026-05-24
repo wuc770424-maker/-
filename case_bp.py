@@ -647,12 +647,56 @@ def my_cases():
     db = get_db()
     role = session.get("role", "")
     my_unit = session.get("unit", "")
+    
+    # Search/Filter params
+    keyword = request.args.get("keyword", "").strip()
+    date_from = request.args.get("date_from", "").strip()
+    date_to = request.args.get("date_to", "").strip()
+    status_filter = request.args.get("status", "").strip()
+    
     if role == "officer" and my_unit.startswith("事故队"):
-        cases = db.execute("SELECT i.id, i.incident_number as case_number, i.received_at as accident_time, i.location as accident_location, COALESCE(i.case_status, i.status) as case_status, i.incident_type as case_type, i.description, i.created_at, i.assigned_unit, i.dispatched_unit, i.status as incident_status, 0 as parties_count FROM incidents i WHERE (i.dispatched_unit = ? OR i.dispatched_to = ?) AND datetime(i.received_at) >= datetime('now', '-30 days') AND i.status NOT IN ('pending', 'unit_assigned') ORDER BY i.received_at DESC LIMIT 200", (my_unit, session["user_id"])).fetchall()
+        sql = "SELECT i.id, i.incident_number as case_number, i.received_at as accident_time, i.location as accident_location, COALESCE(i.case_status, i.status) as case_status, i.incident_type as case_type, i.description, i.created_at, i.assigned_unit, i.dispatched_unit, i.status as incident_status, 0 as parties_count FROM incidents i WHERE (i.dispatched_unit = ? OR i.dispatched_to = ?) AND datetime(i.received_at) >= datetime('now', '-30 days') AND i.status NOT IN ('pending', 'unit_assigned')"
+        params = [my_unit, session["user_id"]]
+        
+        if keyword:
+            sql += " AND (i.incident_number LIKE ? OR i.location LIKE ? OR i.description LIKE ?)"
+            kw = f"%{keyword}%"
+            params.extend([kw, kw, kw])
+        if date_from:
+            sql += " AND datetime(i.received_at) >= ?"
+            params.append(date_from)
+        if date_to:
+            sql += " AND datetime(i.received_at) <= ?"
+            params.append(date_to + " 23:59:59")
+        if status_filter:
+            sql += " AND COALESCE(i.case_status, i.status) = ?"
+            params.append(status_filter)
+        
+        sql += " ORDER BY i.received_at DESC LIMIT 200"
+        cases = db.execute(sql, params).fetchall()
     else:
-        cases = db.execute("SELECT c.*, u.username as created_by_name FROM cases c JOIN users u ON c.created_by = u.id WHERE c.created_by = ? ORDER BY c.accident_time DESC LIMIT 500", (session["user_id"],)).fetchall()
+        sql = "SELECT c.*, u.username as created_by_name FROM cases c JOIN users u ON c.created_by = u.id WHERE c.created_by = ?"
+        params = [session["user_id"]]
+        
+        if keyword:
+            sql += " AND (c.case_number LIKE ? OR c.accident_location LIKE ? OR c.description LIKE ?)"
+            kw = f"%{keyword}%"
+            params.extend([kw, kw, kw])
+        if date_from:
+            sql += " AND datetime(c.accident_time) >= ?"
+            params.append(date_from)
+        if date_to:
+            sql += " AND datetime(c.accident_time) <= ?"
+            params.append(date_to + " 23:59:59")
+        if status_filter:
+            sql += " AND c.case_status = ?"
+            params.append(status_filter)
+        
+        sql += " ORDER BY c.accident_time DESC LIMIT 500"
+        cases = db.execute(sql, params).fetchall()
+    
     db.close()
-    return render_template("my_cases.html", cases=cases)
+    return render_template("my_cases.html", cases=cases, keyword=keyword, date_from=date_from, date_to=date_to, status_filter=status_filter)
 
 # ==================== CRUD 操作 ====================
 
