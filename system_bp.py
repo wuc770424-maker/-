@@ -59,16 +59,16 @@ def system_stats():
 
     # ========== 1. 全局概览数据 ==========
     total_cases = db.execute(
-        "SELECT COUNT(*) as cnt FROM incidents WHERE date(received_at)>=? AND date(received_at)<=?", (start_date, end_date)
+        "SELECT COUNT(*) as cnt FROM cases WHERE date(created_at)>=? AND date(created_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     closed_cases = db.execute(
-        "SELECT COUNT(*) as cnt FROM incidents WHERE status='closed' AND date(received_at)>=? AND date(received_at)<=?", (start_date, end_date)
+        "SELECT COUNT(*) as cnt FROM cases WHERE case_status='closed' AND date(created_at)>=? AND date(created_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     archived_cases = db.execute(
-        "SELECT COUNT(*) as cnt FROM incidents WHERE status='archived' AND date(received_at)>=? AND date(received_at)<=?", (start_date, end_date)
+        "SELECT COUNT(*) as cnt FROM cases WHERE case_status='archived' AND date(created_at)>=? AND date(created_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     investigating_cases = db.execute(
-        "SELECT COUNT(*) as cnt FROM incidents WHERE (status='case_created' OR status='processing') AND date(received_at)>=? AND date(received_at)<=?", (start_date, end_date)
+        "SELECT COUNT(*) as cnt FROM cases WHERE case_status='under_investigation' AND date(created_at)>=? AND date(created_at)<=?", (start_date, end_date)
     ).fetchone()['cnt']
     done_cases = closed_cases + archived_cases
     closed_rate = round(done_cases / total_cases * 100, 1) if total_cases > 0 else 0
@@ -88,14 +88,13 @@ def system_stats():
 
     # ========== 2. 事故类型分布 ==========
     type_stats = db.execute(
-        "SELECT incident_type as case_type, COUNT(*) as cnt FROM incidents WHERE date(received_at)>=? AND date(received_at)<=? GROUP BY incident_type ORDER BY cnt DESC",
+        "SELECT case_type, COUNT(*) as cnt FROM cases WHERE date(created_at)>=? AND date(created_at)<=? GROUP BY case_type ORDER BY cnt DESC",
         (start_date, end_date)
     ).fetchall()
     type_map = {
         'collision': '碰撞', 'property_damage': '财产损失', 'injury': '伤人',
         'fatality': '死亡', 'hit_and_run': '逃逸', 'pedestrian': '行人事故',
-        'ebike': '电动车', 'multi_vehicle': '多车碰撞',
-        'rear_end': '追尾', 'scrape': '刮擦'
+        'ebike': '电动车'
     }
     type_labels = [type_map.get(r['case_type'], r['case_type']) for r in type_stats]
     type_data = [r['cnt'] for r in type_stats]
@@ -214,10 +213,10 @@ def system_stats():
 
     # ========== 3. 事故多发地点 TOP10 ==========
     location_stats = db.execute(
-        "SELECT location, COUNT(*) as cnt FROM incidents WHERE date(received_at)>=? AND date(received_at)<=? GROUP BY location ORDER BY cnt DESC LIMIT 10",
+        "SELECT accident_location, COUNT(*) as cnt FROM cases WHERE date(created_at)>=? AND date(created_at)<=? GROUP BY accident_location ORDER BY cnt DESC LIMIT 10",
         (start_date, end_date)
     ).fetchall()
-    loc_labels = [r['location'] for r in location_stats]
+    loc_labels = [r['accident_location'] for r in location_stats]
     loc_data = [r['cnt'] for r in location_stats]
 
     # ========== 3.5 案件类型同比环比分析 ==========
@@ -459,7 +458,7 @@ def system_stats():
             incident_trend.append({'label': f'{i}', 'cnt': cnt})
 
     # 全部时间总量
-    total_cases_all = db.execute("SELECT COUNT(*) as cnt FROM incidents").fetchone()['cnt']
+    total_cases_all = db.execute("SELECT COUNT(*) as cnt FROM cases").fetchone()['cnt']
     total_incidents_all = db.execute("SELECT COUNT(*) as cnt FROM incidents").fetchone()['cnt']
 
     

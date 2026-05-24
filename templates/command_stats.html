@@ -1,30 +1,12 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}指挥中心统计 - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
 <style>
-  canvas { max-height: 350px; width: 100% !important; }
-  .chart-container { margin-bottom: 2rem; }
-  #typeStatsList { font-size: 1.1rem; }
+  canvas { max-height: 240px; width: 100% !important; }
+  .chart-container { margin-bottom: 0.5rem; }
+  #typeStatsList { font-size: 0.85rem; }
   #typeStatsList li { padding: 4px 0; }
 </style>
-
-<div class="mb-3">
-  <form method="get" class="row g-2 align-items-end">
-    <div class="col-auto">
-      <label class="form-label small text-muted mb-0">开始日期</label>
-      <input type="date" name="date_from" class="form-control form-control-sm" value="{{ stats.date_from }}">
-    </div>
-    <div class="col-auto">
-      <label class="form-label small text-muted mb-0">结束日期</label>
-      <input type="date" name="date_to" class="form-control form-control-sm" value="{{ stats.date_to }}">
-    </div>
-    <div class="col-auto">
-      <button type="submit" class="btn btn-sm btn-primary">📅 查询</button>
-      <a href="?dim={{ dim }}" class="btn btn-sm btn-outline-secondary">清空</a>
-    </div>
-  </form>
-</div>
-
 <h4 class="mb-3">📊 指挥中心统计</h4>
 
 <!-- 时间维度选择器 -->
@@ -67,13 +49,13 @@
   <div class="col-md-7">
     <div class="card border-0 shadow-sm">
       <div class="card-header bg-white fw-bold">📈 接警总量趋势</div>
-      <div class="card-body" style="max-height:350px"><canvas id="trendChart"></canvas></div>
+      <div class="card-body" style="max-height:250px"><canvas id="trendChart"></canvas></div>
     </div>
   </div>
   <div class="col-md-5">
     <div class="card border-0 shadow-sm">
       <div class="card-header bg-white fw-bold">🔧 事故类型分布</div>
-      <div class="card-body" style="max-height:350px">
+      <div class="card-body" style="max-height:250px">
         <div class="row">
           <div class="col-5"><canvas id="typeChart"></canvas></div>
           <div class="col-7 d-flex align-items-center">
@@ -90,7 +72,7 @@
   <div class="col-md-7">
     <div class="card border-0 shadow-sm">
       <div class="card-header bg-white fw-bold">🏢 各单位接警量排名</div>
-      <div class="card-body" style="max-height:350px"><canvas id="unitChart"></canvas></div>
+      <div class="card-body" style="max-height:250px"><canvas id="unitChart"></canvas></div>
     </div>
   </div>
   <div class="col-md-5">
@@ -132,35 +114,36 @@
 </div>
 
 
-
-
-
 <!-- ===== 单位数据明细统计 ===== -->
-<div style="position:relative;z-index:10;margin-top:10px;background:rgba(0,20,50,0.75);border:1px solid rgba(0,160,230,0.35);padding:10px;">
+<div class="card border-0 shadow-sm mt-3">
+  <div class="card-header bg-white fw-bold">📊 单位数据明细统计</div>
+  <div class="card-body p-2">
+    <div style="overflow-x:auto;">
   <div style="font-size:13px;font-weight:700;letter-spacing:2px;color:#00d4ff;margin-bottom:8px;border-bottom:1px solid rgba(0,180,255,0.2);padding-bottom:4px;">单位数据明细统计</div>
   <div style="overflow-x:auto;">
-    <table style="width:100%;border-collapse:collapse;font-size:11px;">
-      <thead>
-        <tr style="background:rgba(0,60,120,0.5);">
-          <th style="padding:5px 8px;text-align:left;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">单位</th>
-          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">总接警量</th>
-          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">已结案</th>
-          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">结案率</th>
-          <th style="padding:5px 8px;text-align:center;color:#80c8e8;border-bottom:1px solid rgba(0,180,255,0.3);">平均处理时长(h)</th>
+    <table class="table table-sm table-hover mb-0" style="font-size:12px;">
+      <thead class="table-light">
+        <tr>
+          <th>单位</th>
+          <th class="text-center">总接警量</th>
+          <th class="text-center">已结案</th>
+          <th class="text-center">结案率</th>
+          <th class="text-center">平均处理时长(h)</th>
         </tr>
       </thead>
       <tbody>
         {% for u in stats.unit_details %}
-        <tr style="border-bottom:1px solid rgba(0,180,255,0.1);">
-          <td style="padding:4px 8px;color:#c0e8ff;">{{ u.unit }}</td>
-          <td style="padding:4px 8px;text-align:center;color:#fff;">{{ u.total }}</td>
-          <td style="padding:4px 8px;text-align:center;color:#6f6;">{{ u.closed }}</td>
-          <td style="padding:4px 8px;text-align:center;color:#6cf;">{{ u.rate }}%</td>
-          <td style="padding:4px 8px;text-align:center;color:#fa0;">{{ u.hours }}</td>
+        <tr>
+          <td>{{ u.unit }}</td>
+          <td class="text-center">{{ u.total }}</td>
+          <td class="text-center text-success">{{ u.closed }}</td>
+          <td class="text-center text-info">{{ u.rate }}%</td>
+          <td class="text-center text-warning">{{ u.hours }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
   </div>
 </div>
 {% endblock %}
