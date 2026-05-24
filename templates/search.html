@@ -79,6 +79,9 @@
             <option value="single_vehicle" {% if filters.type=='single_vehicle' %}selected{% endif %}>单车</option>
             <option value="pedestrian" {% if filters.type=='pedestrian' %}selected{% endif %}>行人</option>
             <option value="hit_and_run" {% if filters.type=='hit_and_run' %}selected{% endif %}>逃逸</option>
+            <option value="ebike" {% if filters.type=='ebike' %}selected{% endif %}>电动车</option>
+            <option value="rear_end" {% if filters.type=='rear_end' %}selected{% endif %}>追尾</option>
+            <option value="scrape" {% if filters.type=='scrape' %}selected{% endif %}>刮擦</option>
             <option value="drunk_driving" {% if filters.type=='drunk_driving' %}selected{% endif %}>饮酒驾车</option>
           </select>
         </div>
@@ -148,7 +151,7 @@
             <span class="badge bg-secondary">
               {{ {'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞',
                  'multi_vehicle':'多车','single_vehicle':'单车','pedestrian':'行人',
-                 'hit_and_run':'逃逸','drunk_driving':'饮酒'}.get(c['case_type'], c['case_type']) }}
+                 'ebike':'电动车','rear_end':'追尾','scrape':'刮擦','hit_and_run':'逃逸','drunk_driving':'饮酒'}.get(c['case_type'], c['case_type']) }}
             </span>
           </td>
           <td>
