@@ -11,7 +11,7 @@
     <form method="GET" class="row g-2 align-items-end">
       <div class="col-md-3">
         <label class="form-label small text-muted mb-1">关键词</label>
-        <input type="text" name="keyword" class="form-control form-control-sm" placeholder="案号/地点/描述" value="{{ keyword }}">
+        <input type="text" name="keyword" class="form-control form-control-sm" placeholder="案件编号/地点/描述" value="{{ keyword }}">
       </div>
       <div class="col-md-2">
         <label class="form-label small text-muted mb-1">开始日期</label>
@@ -48,12 +48,12 @@
 <table class="table table-hover">
 <thead class="table-light">
 <tr>
-  <th>案号</th>
+  <th>案件编号</th>
   <th>事故时间</th>
   <th>地点</th>
   <th>状态</th>
   <th>类型</th>
-  <th>当事人数</th>
+  <th>当事人</th>
   <th>创建日期</th>
   <th>操作</th>
 </tr>
@@ -79,16 +79,20 @@
   <td>
     {% set type_labels = {'property_damage':'财产损失事故','collision':'碰撞事故','injury':'伤人事故','fatality':'死亡事故',
                        'multi_vehicle':'多车碰撞事故','single_vehicle':'单车事故','pedestrian':'行人事故',
-                       'hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故','ebike':'电动车事故','rear_end':'追尾事故','scrape':'刮擦事故'} %}
+                       'hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故','ebike':'电动车事故','rear_end':'追尾事故','scrape':'刮擦事故','damage':'车辆受损','single':'单方事故','minor':'轻微事故'} %}
     <span class="badge bg-secondary">{{ type_labels.get(c['case_type'], c['case_type']) }}</span>
   </td>
-  <td>{{ c['parties_count'] or 0 }}</td>
+  <td>{{ c['party_names'] or '—' }}{% if c['vehicle_plates'] %}<br><small class="text-muted">{{ c['vehicle_plates'] }}</small>{% endif %}</td>
   <td>{{ c['created_at'] }}</td>
-  <td>
+    <td>
+    {% if c['case_id'] %}
     {% if c['case_status'] == 'closed' %}
-    <a href="{{ url_for('case.request_edit_case', case_id=c['id']) }}" class="btn btn-sm btn-outline-primary">✏️ 申请修改</a>
+    <a href="{{ url_for('case.request_edit_case', case_id=c['case_id']) }}" class="btn btn-sm btn-outline-primary"> 申请修改</a>
     {% else %}
-    <a href="{{ url_for('case.edit_case', case_id=c['id']) }}" class="btn btn-sm btn-warning">✏️ 编辑</a>
+    <a href="{{ url_for('case.edit_case', case_id=c['case_id']) }}" class="btn btn-sm btn-warning"> 编辑</a>
+    {% endif %}
+    {% else %}
+    <span class="badge bg-secondary">待建案</span>
     {% endif %}
   </td>
 </tr>

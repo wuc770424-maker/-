@@ -270,7 +270,7 @@ function removePartyRow(btn) {
     </span>
   {% endif %}
 </td>
-<td><span class="badge bg-secondary">{{ {'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒','rear_end':'追尾','scrape':'刮擦','ebike':'电动车','other':'其他','unknown':'其他'}.get(c['case_type'], c['case_type']) }}</span></td>
+<td><span class="badge bg-secondary">{{ {'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒','rear_end':'追尾','scrape':'刮擦','damage':'车辆受损','single':'单方事故','minor':'轻微事故','ebike':'电动车','other':'其他','unknown':'其他'}.get(c['case_type'], c['case_type']) }}</span></td>
 <td class="text-muted" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ c['case_remark'] or '—' }}</td>
 <td>{{ c['officer_display'] }}</td>
 <td>

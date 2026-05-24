@@ -664,6 +664,7 @@ def assign_unit(iid):
     
     # 事故队只能派给调度员（周艳/李芳），不能直接派给办案组或ADMIN
     if assigned_unit == '事故队' and officer_id:
+        db = get_db()
         o = db.execute('SELECT role FROM users WHERE id=? AND unit=?', (int(officer_id), '事故队')).fetchone()
         if not o or o['role'] != 'dispatcher':
             flash('事故队只能派给调度员（周艳/李芳）', 'error')
@@ -672,18 +673,21 @@ def assign_unit(iid):
     db = get_db()
     try:
         if officer_id:
-            # 同时派发了单位+民警，直接到 dispatched 状态
             officer = db.execute('SELECT username FROM users WHERE id=?', (int(officer_id),)).fetchone()
             officer_name = officer['username'] if officer else officer_id
-            # 生成档案号：DA-YYYYMMDD-NNN（按事故发生时间即接警时间）
             inc_data = db.execute('SELECT received_at FROM incidents WHERE id=?', (iid,)).fetchone()
             archive_no = gen_archive_no(inc_data['received_at']) if inc_data else gen_archive_no(None)
+            # 事故队派给调度员（周艳/李芳），状态为 unit_assigned，由调度员再派给办案组
+            if assigned_unit == '事故队':
+                new_status = 'unit_assigned'
+            else:
+                new_status = 'dispatched'
             db.execute('''
                 UPDATE incidents
-                SET assigned_unit=?, status='dispatched', dispatched_to=?,
+                SET assigned_unit=?, status=?, dispatched_to=?,
                     dispatched_unit=?, dispatched_at=datetime('now','localtime'), archive_no=?
                 WHERE id=? AND status='pending'
-            ''', (assigned_unit, int(officer_id), assigned_unit, archive_no, iid))
+            ''', (assigned_unit, new_status, int(officer_id), assigned_unit, archive_no, iid))
             db.execute('''
                 INSERT INTO incident_logs (incident_id, action, detail, operator_id)
                 VALUES (?, ?, ?, ?)
@@ -1401,15 +1405,15 @@ def create_case_from_incident(iid):
     # 自动生成案号：基于事故发生日期生成
     auto_case_number = gen_case_number(inc['received_at'], inc['archive_no'])
 
-    # 办案人员只显示本组的人
+    # 办案人员只显示本组的2个人
     my_unit = db.execute('SELECT unit FROM users WHERE id=?', (session['user_id'],)).fetchone()
-    if my_unit and my_unit['unit'] and my_unit['unit'].startswith('事故队-'):
+    if my_unit and my_unit['unit']:
         officers = db.execute(
-            "SELECT id, username, role FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? AND username!=? ORDER BY username",
-            (my_unit['unit'], session['username'])
+            "SELECT id, username, role FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? ORDER BY username",
+            (my_unit['unit'],)
         ).fetchall()
     else:
-        officers = db.execute("SELECT id, username, role FROM users WHERE role IN ('officer','clerk','dispatcher') ORDER BY username").fetchall()
+        officers = []
     
     return render_template('case_from_incident.html',
                            inc=inc,

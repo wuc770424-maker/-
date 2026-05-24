@@ -341,7 +341,7 @@ Chart.defaults.borderColor="rgba(0,180,255,0.08)";
 Chart.defaults.font.size=10;
 var TT={backgroundColor:"rgba(4,14,31,0.95)",borderColor:"rgba(0,180,255,0.4)",borderWidth:1};
 var C=["#00d4ff","#0066ff","#00ff88","#ffd700","#ff6b6b","#b44fff","#ff9900","#00ffcc","#ff4488","#8899aa"];
-var TYPE_MAP={collision:"碰撞事故",rear_end:"追尾事故",scrape:"剐蹭事故",property_damage:"财产损失事故",injury:"伤人事故",fatality:"死亡事故",multi_vehicle:"多车碰撞事故",single_vehicle:"单车事故",hit_and_run:"逃逸事故",drunk_driving:"饮酒驾车事故",pedestrian:"行人事故",ebike:"电动车事故",other:"其他",unknown:"其他"};
+var TYPE_MAP={collision:"碰撞事故",rear_end:"追尾事故",scrape:"剐蹭事故",damage:"车辆受损",single:"单方事故",minor:"轻微事故",property_damage:"财产损失事故",injury:"伤人事故",fatality:"死亡事故",multi_vehicle:"多车碰撞事故",single_vehicle:"单车事故",hit_and_run:"逃逸事故",drunk_driving:"饮酒驾车事故",pedestrian:"行人事故",ebike:"电动车事故",other:"其他",unknown:"其他"};
 var STATUS_MAP={pending:"待处理",under_investigation:"调查中",in_mediation:"调解中",assigned:"已定责",closed:"已结案"};
 
 (function(){function u(){var d=new Date(),e=document.getElementById("clock");e&&(e.textContent="时间："+d.getFullYear()+"-"+(d.getMonth()+1).toString().padStart(2,"0")+"-"+d.getDate().toString().padStart(2,"0")+" "+d.getHours().toString().padStart(2,"0")+":"+d.getMinutes().toString().padStart(2,"0")+":"+d.getSeconds().toString().padStart(2,"0"))}u();setInterval(u,1e3);})();

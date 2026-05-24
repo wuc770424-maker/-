@@ -11,7 +11,7 @@
   <strong>接警单：{{ inc.incident_number }}</strong>
   &nbsp;|&nbsp; 时间：{{ inc.received_at.replace('T', ' ') }}
   &nbsp;|&nbsp; 地点：{{ inc.location }}
-  &nbsp;|&nbsp; 类型：{% set t={'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒驾车','unknown':'其他','rear_end':'追尾','scrape':'刮擦','ebike':'电动车','other':'其他'} %}{{ t[inc.incident_type] if inc.incident_type in t else inc.incident_type }}
+  &nbsp;|&nbsp; 类型：{% set t={'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'饮酒驾车','unknown':'其他','rear_end':'追尾','scrape':'刮擦','damage':'车辆受损','single':'单方事故','minor':'轻微事故','ebike':'电动车','other':'其他'} %}{{ t[inc.incident_type] if inc.incident_type in t else inc.incident_type }}
 </div>
 
 <div class="card">
@@ -77,11 +77,8 @@
           <label class="form-label fw-bold">办案人员</label>
           <select name="officer_name" class="form-select">
             <option value="">-- 选择 --</option>
-            {% for o in officers if o.role == 'officer' or o.role == 'dispatcher' %}
-            <option value="{{ o.username }}" class="text-primary">{{ o.username[2:] if o.username[:2] in ('一组','二组','三组','四组','五组','六组','七组','八组') else o.username }}</option>
-            {% endfor %}
-            {% for o in officers if o.role == 'clerk' %}
-            <option value="{{ o.username }}" class="text-secondary">{{ o.username[2:] if o.username[:2] in ('一组','二组','三组','四组','五组','六组','七组','八组') else o.username }}</option>
+            {% for o in officers %}
+            <option value="{{ o.username }}">{{ o.username }}</option>
             {% endfor %}
           </select>
         </div>

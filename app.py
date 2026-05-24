@@ -76,6 +76,9 @@ def inject_globals():
         'ebike': '电动车事故',
         'rear_end': '追尾事故',
         'scrape': '刮擦事故',
+        'damage': '车辆受损',
+        'single': '单方事故',
+        'minor': '轻微事故',
         'unknown': '其他',
         'other': '其他',
     }

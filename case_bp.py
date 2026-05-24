@@ -655,7 +655,7 @@ def my_cases():
     status_filter = request.args.get("status", "").strip()
     
     if role == "officer" and my_unit.startswith("事故队"):
-        sql = "SELECT i.id, i.incident_number as case_number, i.received_at as accident_time, i.location as accident_location, COALESCE(i.case_status, i.status) as case_status, i.incident_type as case_type, i.description, i.created_at, i.assigned_unit, i.dispatched_unit, i.status as incident_status, 0 as parties_count FROM incidents i WHERE (i.dispatched_unit = ? OR i.dispatched_to = ?) AND datetime(i.received_at) >= datetime('now', '-30 days') AND i.status NOT IN ('pending', 'unit_assigned')"
+        sql = "SELECT i.id, COALESCE((SELECT case_number FROM cases WHERE id = i.case_id), i.incident_number) as case_number, i.case_id, i.received_at as accident_time, i.location as accident_location, COALESCE(i.case_status, i.status) as case_status, i.incident_type as case_type, i.description, i.created_at, i.assigned_unit, i.dispatched_unit, i.status as incident_status, (SELECT GROUP_CONCAT(party_name, '、') FROM parties WHERE case_id = i.case_id) as party_names, (SELECT vehicle_plates FROM cases WHERE id = i.case_id) as vehicle_plates FROM incidents i WHERE (i.dispatched_unit = ? OR i.dispatched_to = ?) AND datetime(i.received_at) >= datetime('now', '-30 days') AND i.status NOT IN ('pending', 'unit_assigned')"
         params = [my_unit, session["user_id"]]
         
         if keyword:
@@ -675,7 +675,7 @@ def my_cases():
         sql += " ORDER BY i.received_at DESC LIMIT 200"
         cases = db.execute(sql, params).fetchall()
     else:
-        sql = "SELECT c.*, u.username as created_by_name FROM cases c JOIN users u ON c.created_by = u.id WHERE c.created_by = ?"
+        sql = "SELECT c.*, c.id as case_id, u.username as created_by_name FROM cases c JOIN users u ON c.created_by = u.id WHERE c.created_by = ?"
         params = [session["user_id"]]
         
         if keyword:
@@ -1284,7 +1284,6 @@ def edit_case(case_id):
             ''', (
                 datetime.datetime.fromisoformat(data['accident_time']).isoformat(),
                 data.get('accident_location'),
-                data.get('weather', ''),
                 new_case_status,
                 data.get('case_type', 'collision'),
                 data.get('description'),
@@ -1293,6 +1292,7 @@ def edit_case(case_id):
                 data.get('vehicle_plates'),
                 data.get('contact_info'),
                 data.get('vehicle_impounded', 'no'),
+                data.get('weather', ''),
                 case_id
             ))
             # 同步更新关联的接警单状态（案件结案/定责时同步 incidents 表）
