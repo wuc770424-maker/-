@@ -217,7 +217,7 @@ def system_stats():
         "SELECT location, COUNT(*) as cnt FROM incidents WHERE date(received_at)>=? AND date(received_at)<=? GROUP BY location ORDER BY cnt DESC LIMIT 10",
         (start_date, end_date)
     ).fetchall()
-    loc_labels = [r['accident_location'] for r in location_stats]
+    loc_labels = [r['location'] for r in location_stats]
     loc_data = [r['cnt'] for r in location_stats]
 
     # ========== 3.5 案件类型同比环比分析 ==========

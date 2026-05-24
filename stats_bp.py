@@ -547,35 +547,35 @@ def group_stats():
 
     # 统计案件数
     period_cases = db.execute(
-        "SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=?",
+        f"SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=?",
         (*names, start_date)
     ).fetchone()['cnt']
 
     # 案件类型分布（限定时间范围）
     type_stats = db.execute(
-        "SELECT case_type, COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=? GROUP BY case_type ORDER BY cnt DESC",
+        f"SELECT case_type, COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=? GROUP BY case_type ORDER BY cnt DESC",
         (*names, start_date)
     ).fetchall()
 
     # 派单数（限定时间范围）
     dispatch_cnt = db.execute(
-        "SELECT COUNT(*) as cnt FROM incidents WHERE dispatched_to IN ({id_placeholders}) AND date(created_at)>=?",
+        f"SELECT COUNT(*) as cnt FROM incidents WHERE dispatched_to IN ({id_placeholders}) AND date(created_at)>=?",
         (*ids, start_date)
     ).fetchone()['cnt']
 
     # 视频快处接警数量（该组民警创建或被派发的视频接警单）
     video_incident_cnt = db.execute(
-        "SELECT COUNT(*) as cnt FROM incidents WHERE source='video' AND (dispatched_to IN ({id_placeholders}) OR created_by IN ({id_placeholders})) AND date(created_at)>=?",
+        f"SELECT COUNT(*) as cnt FROM incidents WHERE source='video' AND (dispatched_to IN ({id_placeholders}) OR created_by IN ({id_placeholders})) AND date(created_at)>=?",
         (*ids, *ids, start_date)
     ).fetchone()['cnt']
 
     # 结案/定责
     closed_cnt = db.execute(
-        "SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=? AND case_status='closed'",
+        f"SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=? AND case_status='closed'",
         (*names, start_date)
     ).fetchone()['cnt']
     assigned_cnt = db.execute(
-        "SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=? AND case_status='assigned'",
+        f"SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=? AND case_status='assigned'",
         (*names, start_date)
     ).fetchone()['cnt']
     investigating_cnt = period_cases - assigned_cnt - closed_cnt
@@ -591,7 +591,7 @@ def group_stats():
         trend = []
         for h in range(24):
             cnt = db.execute(
-                "SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)=? AND strftime('%H',created_at)=?",
+                f"SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)=? AND strftime('%H',created_at)=?",
                 (*names, now.isoformat(), f'{h:02d}')
             ).fetchone()['cnt']
             trend.append({'label': f'{h}时', 'cnt': cnt})
@@ -605,7 +605,7 @@ def group_stats():
             d2 = (now - datetime.timedelta(days=weekday)) + datetime.timedelta(days=i)
             day_str = d2.isoformat()
             cnt = db.execute(
-                "SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)=?",
+                f"SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)=?",
                 (*names, day_str)
             ).fetchone()['cnt']
             trend.append({'label': f'{d2.month}/{d2.day}', 'cnt': cnt})
@@ -620,7 +620,7 @@ def group_stats():
             else:
                 m_end = f'{now.year}-{m+1:02d}-01'
             cnt = db.execute(
-                "SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=? AND date(created_at)<?",
+                f"SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)>=? AND date(created_at)<?",
                 (*names, m_start, m_end)
             ).fetchone()['cnt']
             trend.append({'label': f'{m}月', 'cnt': cnt})
@@ -633,7 +633,7 @@ def group_stats():
         for i in range(1, max_day + 1):
             d = f'{now.year}-{now.month:02d}-{i:02d}'
             cnt = db.execute(
-                "SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)=?",
+                f"SELECT COUNT(*) as cnt FROM cases WHERE officer_name IN ({placeholders}) AND date(created_at)=?",
                 (*names, d)
             ).fetchone()['cnt']
             trend.append({'label': f'{i}', 'cnt': cnt})
