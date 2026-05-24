@@ -267,7 +267,7 @@ document.getElementById('platePeriodForm').addEventListener('submit', function(e
       const tbody = document.getElementById('pp_tbody');
       tbody.innerHTML = '';
 
-      const typeMap = {'property_damage':'财产损失','injury':'伤人','fatality':'死亡','collision':'碰撞',
+      const typeMap = {'property_damage':'财产损失','ebike':'电动车','rear_end':'追尾','scrape':'刮擦','injury':'伤人','fatality':'死亡','collision':'碰撞',
                        'multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人',
                        'hit_and_run':'逃逸','drunk_driving':'饮酒驾车'};
       const statusMap = {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'};
