@@ -94,7 +94,8 @@ def system_stats():
     type_map = {
         'collision': '碰撞', 'property_damage': '财产损失', 'injury': '伤人',
         'fatality': '死亡', 'hit_and_run': '逃逸', 'pedestrian': '行人事故',
-        'ebike': '电动车'
+        'ebike': '电动车', 'multi_vehicle': '多车碰撞',
+        'rear_end': '追尾', 'scrape': '刮擦'
     }
     type_labels = [type_map.get(r['case_type'], r['case_type']) for r in type_stats]
     type_data = [r['cnt'] for r in type_stats]
