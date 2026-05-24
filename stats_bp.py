@@ -162,18 +162,25 @@ def stats():
             trend.append({'label': month_str, 'cnt': cnt})
 # 办案人员统计 - 按固定分组列出所有队的办案数量
     UNIT_GROUPS = [
-        '事故队-办案一组', '事故队-办案二组', '事故队-办案三组', '事故队-办案四组',
-        '事故队-办案五组', '事故队-办案六组', '事故队-办案七组', '事故队-办案八组',
-        '一中队', '二中队', '三中队', '四中队', '机动队'
+        '一中队', '二中队', '三中队', '四中队', '机动队',
+        '事故队-三组', '事故队-四组', '事故队-五组', '事故队-六组',
+        '事故队-七组', '事故队-八组', '事故队-九组',
+        '视频快处',
     ]
     officer_stats_rows = db.execute('''
-        SELECT officer_name, COUNT(*) as cnt
-        FROM cases
-        WHERE officer_name IS NOT NULL AND officer_name != ''
-        GROUP BY officer_name
+        SELECT u.unit, COUNT(DISTINCT c.id) as cnt
+        FROM cases c
+        JOIN users u ON c.officer_name = u.username
+        WHERE c.officer_name IS NOT NULL AND c.officer_name != ''
+          AND u.unit IS NOT NULL AND u.unit != ''
+        GROUP BY u.unit
     ''').fetchall()
-    cnt_map = {r['officer_name']: r['cnt'] for r in officer_stats_rows}
+    cnt_map = {r['unit']: r['cnt'] for r in officer_stats_rows}
     officer_stats = [{'officer': g, 'cnt': cnt_map.get(g, 0)} for g in UNIT_GROUPS]
+    # Also add counts for groups not in UNIT_GROUPS but have cases
+    for r in officer_stats_rows:
+        if r['unit'] not in UNIT_GROUPS:
+            officer_stats.append({'officer': r['unit'], 'cnt': r['cnt']})
 
     # 视频快处：直接统计视频接警单数量（按 assigned_unit 分组）
     video_officer_rows = db.execute('''

@@ -371,13 +371,13 @@ if(tr&&tr.length){
 // 各组接案量
 var os={{ stats.officer_stats|tojson }};
 if(os&&os.length){
-  new Chart(document.getElementById("officerChart"),{type:"bar",data:{labels:os.map(function(i){return i.officer.replace('事故队-','').replace('办案','')}),datasets:[{label:"接案数",data:os.map(function(i){return i.cnt}),backgroundColor:"rgba(0,102,255,0.4)",borderColor:"#0066ff",borderWidth:1}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:TT,datalabels:{color:"#fff",font:{size:9},anchor:"end",align:"top",formatter:function(v){return v>0?v:""}}},scales:{x:{grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",maxRotation:40,font:{size:9}}},y:{beginAtZero:true,grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",precision:0}}}}});
+  new Chart(document.getElementById("officerChart"),{type:"bar",data:{labels:os.map(function(i){return i.officer.replace('事故队-','办案')}),datasets:[{label:"接案数",data:os.map(function(i){return i.cnt}),backgroundColor:"rgba(0,102,255,0.4)",borderColor:"#0066ff",borderWidth:1}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:TT,datalabels:{color:"#fff",font:{size:9},anchor:"end",align:"top",formatter:function(v){return v>0?v:""}}},scales:{x:{grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",maxRotation:40,font:{size:9}}},y:{beginAtZero:true,grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",precision:0}}}}});
 }
 
 // 视频快处
 var vs={{ stats.video_officer_stats|tojson }};
 if(vs&&vs.length){
-  new Chart(document.getElementById("videoChart"),{type:"bar",data:{labels:vs.map(function(i){return i.officer.replace('事故队-','').replace('办案','')}),datasets:[{label:"视频接单",data:vs.map(function(i){return i.cnt}),backgroundColor:"rgba(0,255,136,0.3)",borderColor:"#00ff88",borderWidth:1}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:TT,datalabels:{color:"#fff",font:{size:9},anchor:"end",align:"top",formatter:function(v){return v>0?v:""}}},scales:{x:{grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",maxRotation:40,font:{size:9}}},y:{beginAtZero:true,grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",precision:0}}}}});
+  new Chart(document.getElementById("videoChart"),{type:"bar",data:{labels:vs.map(function(i){return i.officer.replace('事故队-','办案')}),datasets:[{label:"视频接单",data:vs.map(function(i){return i.cnt}),backgroundColor:"rgba(0,255,136,0.3)",borderColor:"#00ff88",borderWidth:1}]},options:{responsive:true,plugins:{legend:{display:false},tooltip:TT,datalabels:{color:"#fff",font:{size:9},anchor:"end",align:"top",formatter:function(v){return v>0?v:""}}},scales:{x:{grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",maxRotation:40,font:{size:9}}},y:{beginAtZero:true,grid:{color:"rgba(0,180,255,0.05)"},ticks:{color:"#4a9abe",precision:0}}}}});
 }
 
 // 地点进度条
