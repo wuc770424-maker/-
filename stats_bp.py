@@ -677,36 +677,86 @@ def command_stats():
 
     # 时间维度
     dim = request.args.get('dim', 'month')
+    date_from = request.args.get('date_from', '')
+    date_to = request.args.get('date_to', '')
+
+    # 构建日期过滤条件
+    date_where = ""
+    date_params = []
+    if date_from and date_to:
+        date_where = " AND date(received_at) >= ? AND date(received_at) <= ?"
+        date_params = [date_from, date_to]
+    elif date_from:
+        date_where = " AND date(received_at) >= ?"
+        date_params = [date_from]
+    elif date_to:
+        date_where = " AND date(received_at) <= ?"
+        date_params = [date_to]
 
     # ====== 模块1：接警总量趋势（基于incidents表的received_at） ======
     trend = []
-    if dim == 'year':
-        rows = db.execute('''
-            SELECT strftime('%Y', received_at) as period, COUNT(*) as cnt
-            FROM incidents WHERE received_at >= ?
-            GROUP BY period ORDER BY period
-        ''', (f'{now.year-5}-01-01',)).fetchall()
-        trend = [{'label': r['period'] + '年', 'cnt': r['cnt']} for r in rows]
+    if date_from and date_to:
+        # 自定义时间段，按天显示趋势
+        from datetime import timedelta
+        s = datetime.date.fromisoformat(date_from)
+        e = datetime.date.fromisoformat(date_to)
+        days = (e - s).days
+        if days <= 62:
+            for i in range(days + 1):
+                d = s + timedelta(days=i)
+                day_str = d.isoformat()
+                cnt = db.execute(
+                    "SELECT COUNT(*) as cnt FROM incidents WHERE date(received_at)=?", (day_str,)
+                ).fetchone()['cnt']
+                trend.append({'label': day_str[5:], 'cnt': cnt})
+        else:
+            cur = s.replace(day=1)
+            while cur <= e:
+                month_str = cur.strftime('%Y-%m')
+                if cur.month == 12:
+                    nxt = cur.replace(year=cur.year+1, month=1)
+                else:
+                    nxt = cur.replace(month=cur.month+1)
+                cnt = db.execute(
+                    "SELECT COUNT(*) as cnt FROM incidents WHERE date(received_at) >= ? AND date(received_at) < ?",
+                    (cur.isoformat(), nxt.isoformat())
+                ).fetchone()['cnt']
+                trend.append({'label': month_str, 'cnt': cnt})
+                cur = nxt
+    elif dim == 'year':
+        for i in range(4, -1, -1):
+            y = now.year - i
+            cnt = db.execute(
+                "SELECT COUNT(*) as cnt FROM incidents WHERE strftime('%Y', received_at)=?", (str(y),)
+            ).fetchone()['cnt']
+            trend.append({'label': str(y) + '年', 'cnt': cnt})
     elif dim == 'day':
-        rows = db.execute('''
-            SELECT date(received_at) as period, COUNT(*) as cnt
-            FROM incidents WHERE received_at >= ?
-            GROUP BY period ORDER BY period
-        ''', ((now - datetime.timedelta(days=30)).isoformat(),)).fetchall()
-        trend = [{'label': r['period'][5:], 'cnt': r['cnt']} for r in rows]
+        for i in range(29, -1, -1):
+            d = now - datetime.timedelta(days=i)
+            day_str = d.isoformat()
+            cnt = db.execute(
+                "SELECT COUNT(*) as cnt FROM incidents WHERE date(received_at)=?", (day_str,)
+            ).fetchone()['cnt']
+            trend.append({'label': day_str[5:], 'cnt': cnt})
     else:
-        rows = db.execute('''
-            SELECT strftime('%Y-%m', received_at) as period, COUNT(*) as cnt
-            FROM incidents WHERE received_at >= ?
-            GROUP BY period ORDER BY period
-        ''', (f'{now.year-1}-{now.month:02d}-01',)).fetchall()
-        trend = [{'label': r['period'], 'cnt': r['cnt']} for r in rows]
+        for i in range(5, -1, -1):
+            y = now.year
+            m = now.month - i
+            while m <= 0:
+                m += 12
+                y -= 1
+            month_str = f"{y}-{m:02d}"
+            cnt = db.execute(
+                "SELECT COUNT(*) as cnt FROM incidents WHERE strftime('%Y-%m', received_at)=?", (month_str,)
+            ).fetchone()['cnt']
+            trend.append({'label': month_str, 'cnt': cnt})
 
     # ====== 模块2：各单位接警量排名（基于incidents表的assigned_unit） ======
     unit_stats = db.execute('''
         SELECT assigned_unit, COUNT(*) as cnt
         FROM incidents
         WHERE assigned_unit IS NOT NULL AND assigned_unit != ''
+    ''' + date_where + '''
         GROUP BY assigned_unit
         ORDER BY cnt DESC
     ''').fetchall()
@@ -714,17 +764,18 @@ def command_stats():
     # ====== 模块4：退回/转发统计 ======
     return_stats = db.execute('''
         SELECT COUNT(*) as cnt FROM incidents WHERE status = 'returned'
-    ''').fetchone()['cnt']
+    ''' + date_where, date_params).fetchone()['cnt']
     forwarded_stats = db.execute('''
         SELECT COUNT(*) as cnt FROM incidents WHERE status = 'forwarded'
-    ''').fetchone()['cnt']
-    total_incidents = db.execute('SELECT COUNT(*) as cnt FROM incidents').fetchone()['cnt']
+    ''' + date_where, date_params).fetchone()['cnt']
+    total_incidents = db.execute('SELECT COUNT(*) as cnt FROM incidents' + date_where, date_params).fetchone()['cnt']
 
     # 退回原因统计
     return_reasons = db.execute('''
         SELECT return_reason, COUNT(*) as cnt
         FROM incidents
         WHERE status = 'returned' AND return_reason IS NOT NULL AND return_reason != ''
+    ''' + date_where + '''
         GROUP BY return_reason
         ORDER BY cnt DESC
     ''').fetchall()
@@ -734,6 +785,7 @@ def command_stats():
         SELECT forward_to, COUNT(*) as cnt
         FROM incidents
         WHERE status = 'forwarded' AND forward_to IS NOT NULL AND forward_to != ''
+    ''' + date_where + '''
         GROUP BY forward_to
         ORDER BY cnt DESC
     ''').fetchall()
@@ -743,6 +795,7 @@ def command_stats():
         SELECT incident_type, COUNT(*) as cnt
         FROM incidents
         WHERE incident_type IS NOT NULL AND incident_type != ''
+    ''' + date_where + '''
         GROUP BY incident_type
         ORDER BY cnt DESC
     ''').fetchall()
@@ -764,6 +817,7 @@ def command_stats():
                ROUND(CAST(SUM(CASE WHEN case_status = 'closed' THEN 1 ELSE 0 END) AS REAL) / CAST(COUNT(*) AS REAL) * 100, 1) as rate
         FROM incidents
         WHERE assigned_unit IS NOT NULL AND assigned_unit != '' AND assigned_unit NOT IN ('290室', '1楼')
+    ''' + date_where + '''
         GROUP BY assigned_unit
         ORDER BY total DESC
     ''').fetchall()
@@ -800,8 +854,8 @@ def command_stats():
         'current_month_cnt': 0,
         'last_month_cnt': 0,
         'last_year_cnt': 0,
-        'date_from': '',
-        'date_to': '',
+        'date_from': date_from,
+        'date_to': date_to,
 }
 
     return render_template('command_stats.html', stats=stats_data, dim=dim)
