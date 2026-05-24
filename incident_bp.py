@@ -661,6 +661,13 @@ def assign_unit(iid):
     if not assigned_unit:
         flash('请选择派发单位', 'error')
         return redirect(url_for('incident.incident_detail', iid=iid))
+    
+    # 事故队只能派给调度员（周艳/李芳），不能直接派给办案组或ADMIN
+    if assigned_unit == '事故队' and officer_id:
+        o = db.execute('SELECT role FROM users WHERE id=? AND unit=?', (int(officer_id), '事故队')).fetchone()
+        if not o or o['role'] != 'dispatcher':
+            flash('事故队只能派给调度员（周艳/李芳）', 'error')
+            return redirect(url_for('incident.incident_detail', iid=iid))
 
     db = get_db()
     try:
