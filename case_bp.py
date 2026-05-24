@@ -648,7 +648,7 @@ def my_cases():
     role = session.get("role", "")
     my_unit = session.get("unit", "")
     if role == "officer" and my_unit.startswith("事故队"):
-        cases = db.execute("SELECT i.id, i.incident_number as case_number, i.received_at as accident_time, i.location as accident_location, i.case_status, i.incident_type as case_type, i.description, i.created_at, i.assigned_unit, i.dispatched_unit, i.status as incident_status, 0 as parties_count FROM incidents i WHERE (i.dispatched_unit = ? OR i.dispatched_to = ?) AND datetime(i.received_at) >= datetime('now', '-30 days') AND i.status NOT IN ('pending', 'unit_assigned') ORDER BY i.received_at DESC LIMIT 200", (my_unit, session["user_id"])).fetchall()
+        cases = db.execute("SELECT i.id, i.incident_number as case_number, i.received_at as accident_time, i.location as accident_location, COALESCE(i.case_status, i.status) as case_status, i.incident_type as case_type, i.description, i.created_at, i.assigned_unit, i.dispatched_unit, i.status as incident_status, 0 as parties_count FROM incidents i WHERE (i.dispatched_unit = ? OR i.dispatched_to = ?) AND datetime(i.received_at) >= datetime('now', '-30 days') AND i.status NOT IN ('pending', 'unit_assigned') ORDER BY i.received_at DESC LIMIT 200", (my_unit, session["user_id"])).fetchall()
     else:
         cases = db.execute("SELECT c.*, u.username as created_by_name FROM cases c JOIN users u ON c.created_by = u.id WHERE c.created_by = ? ORDER BY c.accident_time DESC LIMIT 500", (session["user_id"],)).fetchall()
     db.close()
