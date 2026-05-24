@@ -529,21 +529,3 @@ window.addEventListener('load', function() {
 });
 </script>
 {% endblock %}
-</div>
-<form method="GET" class="row g-2 mb-3 align-items-end">
-  <div class="col-auto">
-    <label class="form-label small text-muted mb-1">起始日期</label>
-    <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date or '' }}">
-  </div>
-  <div class="col-auto">
-    <label class="form-label small text-muted mb-1">结束日期</label>
-    <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date or '' }}">
-  </div>
-  <div class="col-auto">
-    <button type="submit" class="btn btn-sm btn-primary">筛选</button>
-  </div>
-  <div class="col-auto">
-    <a href="?" class="btn btn-sm btn-outline-secondary">重置</a>
-  </div>
-</form>
-

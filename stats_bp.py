@@ -758,14 +758,13 @@ def command_stats():
 
     # ====== 单位数据明细统计 ======
     unit_details = db.execute('''
-        SELECT i.assigned_unit as unit,
+        SELECT assigned_unit as unit,
                COUNT(*) as total,
-               SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) as closed,
-               ROUND(CAST(SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) AS REAL) / CAST(COUNT(*) AS REAL) * 100, 1) as rate
-        FROM incidents i
-        LEFT JOIN cases c ON i.case_id = c.id
-        WHERE i.assigned_unit IS NOT NULL AND i.assigned_unit != '' AND i.assigned_unit != '室' AND i.assigned_unit != '1楼'
-        GROUP BY i.assigned_unit
+               SUM(CASE WHEN case_status = 'closed' THEN 1 ELSE 0 END) as closed,
+               ROUND(CAST(SUM(CASE WHEN case_status = 'closed' THEN 1 ELSE 0 END) AS REAL) / CAST(COUNT(*) AS REAL) * 100, 1) as rate
+        FROM incidents
+        WHERE assigned_unit IS NOT NULL AND assigned_unit != '' AND assigned_unit NOT IN ('290室', '1楼')
+        GROUP BY assigned_unit
         ORDER BY total DESC
     ''').fetchall()
     unit_details_list = []
@@ -774,7 +773,7 @@ def command_stats():
             'unit': r['unit'],
             'total': r['total'],
             'closed': r['closed'],
-            'rate': r['rate'],
+            'rate': r['rate'] if r['total'] > 0 else 0,
             'hours': 0
         })
 
@@ -783,7 +782,7 @@ def command_stats():
         'today_cnt': today_cnt,
         'month_cnt': month_cnt,
         'trend': trend,
-        'unit_stats': [{'unit': r['assigned_unit'], 'cnt': r['cnt']} for r in unit_stats if r['assigned_unit'] != '室' and r['assigned_unit'] != '1楼'],
+        'unit_stats': [{'unit': r['assigned_unit'], 'cnt': r['cnt']} for r in unit_stats if r['assigned_unit'] not in ('290室', '1楼')],
         'return_cnt': return_stats,
         'forwarded_cnt': forwarded_stats,
         'total_for_pct': total_incidents if total_incidents > 0 else 1,

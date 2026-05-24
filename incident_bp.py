@@ -1279,8 +1279,8 @@ def get_officers_by_unit(unit):
         ).fetchall()
     else:
         officers = db.execute(
-            "SELECT id, username, unit, role FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? AND username!=? ORDER BY username",
-            (unit, unit)
+            "SELECT id, username, unit, role FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? ORDER BY username",
+            (unit,)
         ).fetchall()
     
     return jsonify([dict(o) for o in officers])
@@ -1396,7 +1396,7 @@ def create_case_from_incident(iid):
     if my_unit and my_unit['unit'] and my_unit['unit'].startswith('事故队-'):
         officers = db.execute(
             "SELECT id, username, role FROM users WHERE role IN ('officer','clerk','dispatcher') AND unit=? AND username!=? ORDER BY username",
-            (my_unit['unit'], my_unit['unit'])
+            (my_unit['unit'], session['username'])
         ).fetchall()
     else:
         officers = db.execute("SELECT id, username, role FROM users WHERE role IN ('officer','clerk','dispatcher') ORDER BY username").fetchall()
