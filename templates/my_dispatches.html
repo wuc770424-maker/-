@@ -25,7 +25,7 @@
     font-weight: bold;
 }
 </style>
-{% set is_dispatcher = session.get('role') == 'dispatcher' %}
+{% set is_dispatcher = session.get('role') in ('dispatcher', 'statistician') %}
 {% set is_officer = session.get('role') == 'officer' %}
 {% set status_filter = request.args.get('status', 'pending' if is_dispatcher else 'all') %}
 
@@ -146,7 +146,7 @@
       {% set type_labels = {'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'酒驾','ebike':'电动车','rear_end':'追尾事故','scrape':'刮擦事故','multi_vehicle':'多车碰撞'} %}
       {{ type_labels.get(inc.incident_type, inc.incident_type) }}
     </td>
-    <td>{{ inc.dispatched_to_name or (inc.dispatched_group_name.strip() if inc.dispatched_group_name else (inc.dispatched_unit or inc.assigned_unit or '--')) }}</td>
+    <td>{{ inc.creator_name or (inc.dispatched_group_name.strip() if inc.dispatched_group_name else (inc.dispatched_unit or inc.assigned_unit or '--')) }}</td>
     {% if not is_dispatcher %}
     <td>{{ inc.dispatched_to_name or '-' }}</td>
     {% endif %}

@@ -1125,7 +1125,7 @@ def my_dispatches():
     if not session.get('logged_in'):
         return redirect(url_for('login'))
     role = session.get('role')
-    if role not in ('officer', 'dispatcher', 'admin'):
+    if role not in ('officer', 'dispatcher', 'admin', 'statistician'):
         return redirect(url_for('index'))
 
     # 状态筛选参数：all-全部，pending-未派发，dispatched-已派单，processing-处理中，done-已完成
@@ -1146,8 +1146,8 @@ def my_dispatches():
     # 初始化 status_counts
     status_counts = {'pending': 0, 'outgoing': 0, 'dispatched': 0, 'processing': 0, 'done': 0}
     
-    if role == 'admin':
-        # 管理员：看全部，支持按单位筛选
+    if role == 'admin' or role == 'statistician':
+        # 管理员/统计员：看全部，支持按单位筛选
         unit = request.args.get('unit', '').strip()
         sql = '''
             SELECT i.*, u.username as creator_name, u2.username as dispatched_to_name,
@@ -1174,10 +1174,7 @@ def my_dispatches():
         
         sql += ' ORDER BY i.received_at DESC LIMIT 200'
         
-        if params:
-            incidents = db.execute(sql, params).fetchall()
-        else:
-            incidents = db.execute(sql).fetchall()
+        incidents = db.execute(sql, params).fetchall()
     elif role == 'dispatcher':
         # 调度员：只看派给本单位的（assigned_unit = 自己的单位）
         
@@ -1263,7 +1260,8 @@ def my_dispatches():
     return render_template('my_dispatches.html', 
                            incidents=incidents, 
                            status_filter=status_filter,
-                           status_counts=status_counts)
+                           status_counts=status_counts,
+                           is_statistician=(role == 'statistician'))
 
 @bp.route('/api/officers/<unit>')
 def get_officers_by_unit(unit):
