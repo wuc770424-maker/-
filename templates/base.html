@@ -12,12 +12,12 @@
         .sidebar h5 {
             font-family: "SimHei", "Microsoft YaHei", "微软雅黑", sans-serif;
             font-weight: 900;
-            font-size: 20px;
-            line-height: 1.6;
+            font-size: 18px;
+            line-height: 1.5;
             text-align: center;
-            border: 3px solid #3498db;
+            border: 2px solid #3498db;
             border-radius: 8px;
-            padding: 8px 6px;
+            padding: 6px 4px;
             margin-bottom: 10px;
             color: #ecf0f1;
         }
@@ -46,11 +46,11 @@
 <div class="container-fluid">
 <div class="row align-items-start">
 <div class="col-xl-2 col-lg-2 col-md-3 col-12 sidebar p-3">
-<h5><img src="/static/badge.png" style="height:32px;vertical-align:middle;margin-right:6px;">江汉区交通大队<br>案件管理系统</h5>
+<h5><img src="/static/badge.png" style="height:28px;vertical-align:middle;margin-right:4px;">江汉区交通大队<br>案件管理系统</h5>
 <nav>
 <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' %}active{% endif %}"><i class="fas fa-gavel"></i> 案件列表</a>
 
-{% if session.get('role') in ('command', 'reviewer', 'admin') %}
+{% if session.get('role') in ('command', 'admin') %}
 <a href="{{ url_for('incident.incident_list') }}" class="nav-link {% if request.endpoint == 'incident_list' %}active{% endif %}"><i class="fas fa-phone-alt"></i> 接警单
   {% if incident_pending_count > 0 %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ incident_pending_count }}</span>{% endif %}
   {% if dispatch_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ dispatch_pending_count }}</span>{% endif %}
@@ -72,13 +72,13 @@
 <a href="{{ url_for('case.my_cases') }}" class="nav-link {% if request.endpoint == 'my_cases' %}active{% endif %}"><i class="fas fa-folder-open"></i> 我的案件</a>
 {% endif %}
 
-{% if session.get('role') in ('video_officer', 'reviewer', 'admin') %}
+{% if session.get('role') in ('video_officer', 'admin') %}
 <a href="{{ url_for('video.video_new_incident') }}" class="nav-link {% if request.endpoint == 'video_new_incident' %}active{% endif %}"><i class="fas fa-video"></i> 视频接警</a>
 <a href="{{ url_for('video.video_incident_list') }}" class="nav-link {% if request.endpoint == 'video_incident_list' %}active{% endif %}"><i class="fas fa-clapperboard"></i> 视频接警单</a>
 {% endif %}
 
 <a href="{{ url_for('case.search_case') }}" class="nav-link {% if request.endpoint == 'search_case' %}active{% endif %}"><i class="fas fa-search"></i> 案件查询</a>
-{% if session.get('role') not in ('command', 'statistician') and not session.get('unit', '').startswith('\u4e8b\u6545\u961f-') %}
+{% if session.get('role') not in ('command', 'statistician', 'reviewer') and not session.get('unit', '').startswith('\u4e8b\u6545\u961f-') %}
 <a href="{{ url_for('case.case_archive') }}" class="nav-link {% if request.endpoint == 'case_archive' %}active{% endif %}"><i class="fas fa-clipboard-list"></i> 来队备案</a>
 {% endif %}
 {% if session.get('role') not in ('command', 'statistician') %}
@@ -97,7 +97,7 @@
   {% if session.get('role') in ('officer', 'admin') and not session.get('unit', '').startswith('事故队-') %}
   <a href="{{ url_for('stats.group_stats') }}" class="nav-link {% if request.endpoint == 'group_stats' %}active{% endif %}"><i class="fas fa-chart-line"></i> 办案组统计</a>
   {% endif %}
-{% if session.get('role') in ('admin', 'reviewer', 'statistician') %}
+{% if session.get('role') in ('admin', 'reviewer') %}
 <a href="{{ url_for('system.system_stats') }}" class="nav-link {% if request.endpoint == 'system_stats' %}active{% endif %}"><i class="fas fa-chart-simple"></i> 系统统计分析</a>
 {% endif %}
 

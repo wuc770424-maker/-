@@ -12,12 +12,11 @@
 html,body{margin:0;padding:0;height:100%;background:#040e1f;font-family:'Microsoft YaHei','PingFang SC',sans-serif;color:#c8e6ff;overflow-x:hidden;}
 .layout-wrap{display:flex;min-height:100vh;}
 /* 侧边栏 */
-.sidebar{width:200px;min-width:200px;flex-shrink:0;background:linear-gradient(180deg,#0a1628 0%,#0d1f3c 50%,#0a1e40 100%);border-right:1px solid rgba(0,180,255,0.15);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:100;}
-.sidebar h5{font-size:18px;font-weight:900;line-height:1.4;text-align:center;border:2px solid rgba(0,180,255,0.4);border-radius:6px;padding:6px 4px;margin-bottom:10px;color:#c8e6ff;letter-spacing:1px;}
-.sidebar .nav-link{color:#6a9abe;font-size:15px;margin:3px 6px;padding:6px 8px;border-radius:4px;display:block;text-decoration:none;transition:all .2s;}
-.sidebar .nav-link:hover{background:rgba(0,180,255,0.1);color:#00d4ff;}
-.sidebar .nav-link.active{background:rgba(0,180,255,0.15);color:#00d4ff;border-left:2px solid #00d4ff;}
-.sidebar .sb-footer{color:#3a5a7a;font-size:0.88rem;margin-top:12px;padding:0 6px;}
+.sidebar{width:200px;min-width:200px;flex-shrink:0;background:linear-gradient(180deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);box-shadow:4px 0 20px rgba(0,0,0,0.15);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:100;}
+.sidebar h5{font-size:18px;font-weight:900;line-height:1.5;text-align:center;border:2px solid #3498db;border-radius:8px;padding:6px 4px;margin-bottom:10px;color:#ecf0f1;font-family:'SimHei','Microsoft YaHei','微软雅黑',sans-serif;}
+.sidebar .nav-link{color:#ecf0f1;font-size:16px;font-family:'SimHei','Microsoft YaHei','微软雅黑',sans-serif;margin:6px 15px;padding:8px 12px;border-radius:6px;display:block;text-decoration:none;transition:all .2s;}
+.sidebar .nav-link:hover,.sidebar .nav-link.active{background:#34495e;color:white;border-radius:6px;}
+.sidebar .sb-footer{color:#3a5a7a;font-size:.68rem;margin-top:12px;padding:0 6px;}
 /* 主体 */
 .main-content{flex:1;padding:0 14px 20px;position:relative;overflow-x:hidden;min-width:0;}
 .main-content::before{content:'';position:fixed;top:0;left:200px;right:0;bottom:0;background-image:linear-gradient(rgba(0,180,255,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,180,255,0.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
@@ -93,10 +92,10 @@ select option{background:#061830;color:#c8e6ff;}
 <div class="layout-wrap">
 <!-- 侧边栏 -->
 <div class="sidebar">
-  <h5><img src="/static/badge.png" style="height:24px;vertical-align:middle;margin-right:4px;">江汉区交通大队<br>案件管理系统</h5>
+  <h5><img src="/static/badge.png" style="height:28px;vertical-align:middle;margin-right:4px;">江汉区交通大队<br>案件管理系统</h5>
   <nav>
     <a href="{{ url_for('index') }}" class="nav-link"><i class="fas fa-gavel"></i> 案件列表</a>
-    {% if session.get('role') in ('command','reviewer','admin') %}
+    {% if session.get('role') in ('command','admin') %}
     <a href="{{ url_for('incident.incident_list') }}" class="nav-link"><i class="fas fa-phone-alt"></i> 接警单
       {% if incident_pending_count > 0 %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ incident_pending_count }}</span>{% endif %}
       {% if dispatch_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ dispatch_pending_count }}</span>{% endif %}
@@ -111,12 +110,12 @@ select option{background:#061830;color:#c8e6ff;}
     {% if session.get('role') in ('officer','clerk','video_officer') %}
     <a href="{{ url_for('case.my_cases') }}" class="nav-link"><i class="fas fa-folder-open"></i> 我的案件</a>
     {% endif %}
-    {% if session.get('role') in ('video_officer','reviewer','admin') %}
+    {% if session.get('role') in ('video_officer','admin') %}
     <a href="{{ url_for('video.video_new_incident') }}" class="nav-link"><i class="fas fa-video"></i> 视频接警</a>
     <a href="{{ url_for('video.video_incident_list') }}" class="nav-link"><i class="fas fa-clapperboard"></i> 视频接警单</a>
     {% endif %}
     <a href="{{ url_for('case.search_case') }}" class="nav-link"><i class="fas fa-search"></i> 案件查询</a>
-    {% if session.get('role') not in ('command',) and not session.get('unit','').startswith('事故队-') %}
+    {% if session.get('role') not in ('command','statistician','reviewer') and not session.get('unit','').startswith('事故队-') %}
     <a href="{{ url_for('case.case_archive') }}" class="nav-link">来队备案</a>
     {% endif %}
     {% if session.get('role') not in ('command',) %}
@@ -133,7 +132,7 @@ select option{background:#061830;color:#c8e6ff;}
     {% if session.get('role') in ('officer','admin') and not session.get('unit','').startswith('事故队-') %}
     <a href="{{ url_for('stats.group_stats') }}" class="nav-link"><i class="fas fa-chart-line"></i> 办案组统计</a>
     {% endif %}
-    {% if session.get('role') in ('admin','reviewer','statistician') %}
+    {% if session.get('role') in ('admin','reviewer') %}
     <a href="{{ url_for('system.system_stats') }}" class="nav-link"><i class="fas fa-chart-simple"></i> 系统统计分析</a>
     {% endif %}
     {% if session.get('role') in ('reviewer','admin','dispatcher','command') %}

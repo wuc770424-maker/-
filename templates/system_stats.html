@@ -14,11 +14,10 @@
 html,body{margin:0;padding:0;height:100%;background:#040e1f;font-family:'Microsoft YaHei','PingFang SC',sans-serif;color:#c8e6ff;overflow-x:hidden;}
 .layout-wrap{display:flex;min-height:100vh;}
 /* 侧边栏 */
-.sidebar{width:200px;min-width:200px;flex-shrink:0;background:linear-gradient(180deg,#0a1628 0%,#0d1f3c 50%,#0a1e40 100%);border-right:1px solid rgba(0,180,255,0.15);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:100;}
-.sidebar h5{font-size:17px;font-weight:900;line-height:1.4;text-align:center;border:2px solid rgba(0,180,255,0.4);border-radius:6px;padding:6px 4px;margin-bottom:10px;color:#c8e6ff;letter-spacing:1px;}
-.sidebar .nav-link{color:#6a9abe;font-size:13px;margin:3px 6px;padding:6px 8px;border-radius:4px;display:block;text-decoration:none;transition:all .2s;}
-.sidebar .nav-link:hover{background:rgba(0,180,255,0.1);color:#00d4ff;}
-.sidebar .nav-link.active{background:rgba(0,180,255,0.15);color:#00d4ff;border-left:2px solid #00d4ff;}
+.sidebar{width:200px;min-width:200px;flex-shrink:0;background:linear-gradient(180deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);box-shadow:4px 0 20px rgba(0,0,0,0.15);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:100;}
+.sidebar h5{font-size:18px;font-weight:900;line-height:1.5;text-align:center;border:2px solid #3498db;border-radius:8px;padding:6px 4px;margin-bottom:10px;color:#ecf0f1;font-family:'SimHei','Microsoft YaHei','微软雅黑',sans-serif;}
+.sidebar .nav-link{color:#ecf0f1;font-size:16px;font-family:'SimHei','Microsoft YaHei','微软雅黑',sans-serif;margin:6px 15px;padding:8px 12px;border-radius:6px;display:block;text-decoration:none;transition:all .2s;}
+.sidebar .nav-link:hover,.sidebar .nav-link.active{background:#34495e;color:white;border-radius:6px;}
 .sidebar .sb-footer{color:#3a5a7a;font-size:.68rem;margin-top:12px;padding:0 6px;}
 /* 主体 */
 .main-content{flex:1;padding:0 14px 20px;position:relative;overflow-x:hidden;min-width:0;}
@@ -61,7 +60,9 @@ html,body{margin:0;padding:0;height:100%;background:#040e1f;font-family:'Microso
 .tech-panel .pt{font-size:.72rem;color:#00d4ff;letter-spacing:1.5px;padding:5px 10px;border-bottom:1px solid rgba(0,180,255,0.12);display:flex;align-items:center;gap:5px;}
 .tech-panel .pt::before{content:'';display:inline-block;width:3px;height:11px;background:linear-gradient(180deg,#00d4ff,#0044ff);border-radius:2px;}
 /* 图表 */
-.chart-box{padding:8px 10px 4px;}
+.chart-box{padding:8px 10px 4px;min-height:160px;}
+.chart-box.tall{min-height:220px;}
+.chart-box.medium{min-height:120px;}
 canvas{display:block;}
 /* 进度条 */
 .prog-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:.65rem;}
@@ -81,11 +82,6 @@ canvas{display:block;}
 .unit-table td{padding:3px 6px;border-bottom:1px solid rgba(0,180,255,0.06);color:#8ab8d4;}
 .unit-table td:first-child{color:#c8e6ff;font-size:.62rem;}
 .badge-unit{display:inline-block;padding:1px 5px;border-radius:2px;font-size:.6rem;}
-/* 电动车专项 */
-.ebike-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:6px 10px;}
-.ebike-kpi-item{text-align:center;border:1px solid rgba(0,180,255,0.15);border-radius:4px;padding:4px 2px;background:rgba(0,30,60,0.5);}
-.ebike-kpi-item .ev{font-size:1.1rem;font-weight:700;background:linear-gradient(180deg,#fff,#ffd700);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
-.ebike-kpi-item .el{font-size:.58rem;color:#4a9abe;margin-top:1px;}
 /* 布局 */
 .main-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;position:relative;z-index:2;}
 .left-col,.right-col{display:flex;flex-direction:column;gap:10px;}
@@ -100,7 +96,7 @@ canvas{display:block;}
 <div class="layout-wrap">
   <!-- 侧边栏 -->
   <div class="sidebar">
-    <h5>江汉区<br>交通大队</h5>
+    <h5><img src="/static/badge.png" style="height:28px;vertical-align:middle;margin-right:4px;">江汉区交通大队<br>案件管理系统</h5>
     <a href="{{ url_for('index') }}" class="nav-link"><i class="fas fa-home fa-fw"></i> 案件首页</a>
     <a href="{{ url_for('stats.command_stats') }}" class="nav-link"><i class="fas fa-chart-line fa-fw"></i> 指挥中心统计</a>
     <a href="{{ url_for('stats.stats') }}" class="nav-link"><i class="fas fa-chart-bar fa-fw"></i> 案件统计</a>
@@ -180,11 +176,6 @@ canvas{display:block;}
         <div class="kv y">{{ closed_rate }}%</div>
         <div class="ks">{{ done_cases }}/{{ total_cases }}</div>
       </div>
-      <div class="kpi-card"><div class="cl"></div><div class="cb"></div>
-        <div class="kl">电动车占比</div>
-        <div class="kv" style="background:linear-gradient(180deg,#fff,#ff9944);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">{{ ebike_proportion }}%</div>
-        <div class="ks">共 {{ ebike_total }} 件</div>
-      </div>
     </div>
 
     <!-- 主体两列布局 -->
@@ -197,12 +188,12 @@ canvas{display:block;}
           <div class="tech-panel">
             <div class="cr"></div><div class="cl"></div>
             <div class="pt"><i class="fas fa-pie-chart fa-xs" style="color:#00d4ff;"></i> 事故类型分布</div>
-            <div class="chart-box"><canvas id="typeChart" height="160"></canvas></div>
+            <div class="chart-box"><canvas id="typeChart"></canvas></div>
           </div>
           <div class="tech-panel">
             <div class="cr"></div><div class="cl"></div>
             <div class="pt"><i class="fas fa-chart-line fa-xs" style="color:#00d4ff;"></i> 案件趋势</div>
-            <div class="chart-box"><canvas id="trendChart" height="160"></canvas></div>
+            <div class="chart-box"><canvas id="trendChart"></canvas></div>
           </div>
         </div>
 
@@ -210,45 +201,9 @@ canvas{display:block;}
         <div class="tech-panel">
           <div class="cr"></div><div class="cl"></div>
           <div class="pt"><i class="fas fa-bell fa-xs" style="color:#ffd700;"></i> 接警量趋势</div>
-          <div class="chart-box"><canvas id="incidentTrendChart" height="120"></canvas></div>
+          <div class="chart-box medium"><canvas id="incidentTrendChart"></canvas></div>
         </div>
 
-        <!-- 电动车专项 -->
-        <div class="tech-panel">
-          <div class="cr"></div><div class="cl"></div>
-          <div class="pt"><i class="fas fa-bicycle fa-xs" style="color:#ffd700;"></i> 电动车事故专项分析</div>
-          <div class="ebike-kpi">
-            <div class="ebike-kpi-item"><div class="ev">{{ ebike_total }}</div><div class="el">电动车事故</div></div>
-            <div class="ebike-kpi-item"><div class="ev" style="background:linear-gradient(180deg,#fff,#00ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">{{ ebike_closed }}</div><div class="el">已结案</div></div>
-            <div class="ebike-kpi-item"><div class="ev" style="background:linear-gradient(180deg,#fff,#ff6b6b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">{{ ebike_investigating }}</div><div class="el">调查中</div></div>
-            <div class="ebike-kpi-item"><div class="ev" style="background:linear-gradient(180deg,#fff,#00d4ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">{{ ebike_rate }}%</div><div class="el">结案率</div></div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 10px 8px;">
-            <div>
-              <div style="font-size:.62rem;color:#4a9abe;margin-bottom:4px;padding-left:2px;">电动车趋势</div>
-              <canvas id="ebikeTrendChart" height="100"></canvas>
-            </div>
-            <div>
-              <div style="font-size:.62rem;color:#4a9abe;margin-bottom:4px;padding-left:2px;">电动车类型</div>
-              <canvas id="ebikeTypeChart" height="100"></canvas>
-            </div>
-          </div>
-          {% if ebike_location_stats %}
-          <div style="padding:0 10px 8px;">
-            <div style="font-size:.62rem;color:#4a9abe;margin-bottom:5px;">电动车事故多发地点 TOP5</div>
-            {% set eb_max = ebike_location_stats[0]['cnt'] if ebike_location_stats else 1 %}
-            {% for loc in ebike_location_stats %}
-            <div class="prog-row">
-              <div class="prog-label">{{ loop.index }}. {{ loc['location'][:10] if loc['location'] else '未知' }}</div>
-              <div class="prog-track"><div class="prog-fill" style="width:{{ (loc['cnt']/eb_max*100)|int }}%;background:linear-gradient(90deg,#ff6600,#ffd700);"></div></div>
-              <div class="prog-num" style="color:#ffd700;">{{ loc['cnt'] }}</div>
-            </div>
-            {% endfor %}
-          </div>
-          {% endif %}
-        </div>
-
-        <!-- 地点 Top10 进度条 -->
         <div class="tech-panel">
           <div class="cr"></div><div class="cl"></div>
           <div class="pt"><i class="fas fa-map-marker-alt fa-xs" style="color:#ff9944;"></i> 事故多发地点 TOP10</div>
@@ -277,7 +232,7 @@ canvas{display:block;}
         <div class="tech-panel">
           <div class="cr"></div><div class="cl"></div>
           <div class="pt"><i class="fas fa-building fa-xs" style="color:#00d4ff;"></i> 各单位案件统计</div>
-          <div class="chart-box"><canvas id="unitChart" height="220"></canvas></div>
+          <div class="chart-box tall"><canvas id="unitChart"></canvas></div>
         </div>
 
         <!-- 同比环比分析 -->
@@ -449,34 +404,3 @@ new Chart(document.getElementById('unitChart'),{
             y:{stacked:true,ticks:{font:{size:9}},grid:{color:'rgba(0,180,255,0.08)'}}}}
 });
 
-// ---- 电动车趋势 ----
-const ebikeTrend={{ ebike_trend|tojson }};
-new Chart(document.getElementById('ebikeTrendChart'),{
-  type:'line',
-  data:{labels:ebikeTrend.map(d=>d.label),datasets:[{label:'电动车',data:ebikeTrend.map(d=>d.cnt),
-    borderColor:'#ffd700',backgroundColor:'rgba(255,215,0,0.08)',
-    tension:0.4,fill:true,pointRadius:1.5,borderWidth:1.5}]},
-  options:{responsive:true,maintainAspectRatio:false,
-    plugins:{legend:{display:false},datalabels:{display:false}},
-    scales:{x:{ticks:{font:{size:8},maxTicksLimit:6,maxRotation:0},grid:{color:'rgba(0,180,255,0.06)'}},
-            y:{ticks:{font:{size:8}},grid:{color:'rgba(0,180,255,0.06)'}}}}
-});
-
-// ---- 电动车类型 ----
-const ebikeTypes={{ ebike_type_stats|tojson }};
-const ebikeTypeMap={'collision':'碰撞','property_damage':'财损','injury':'伤人','fatality':'死亡','hit_and_run':'逃逸','pedestrian':'行人','ebike':'电动车','multi_vehicle':'多车','single_vehicle':'单车','unknown':'其他'};
-if(ebikeTypes.length>0){
-  new Chart(document.getElementById('ebikeTypeChart'),{
-    type:'doughnut',
-    data:{labels:ebikeTypes.map(d=>ebikeTypeMap[d.type]||d.type),
-          datasets:[{data:ebikeTypes.map(d=>d.cnt),backgroundColor:['#ffd700aa','#ff9944aa','#ff6b6baa','#a78bfaaa','#4ae8b0aa'],borderWidth:0}]},
-    options:{responsive:true,maintainAspectRatio:false,cutout:'50%',
-      plugins:{legend:{display:false},datalabels:{color:'#fff',font:{size:8},formatter:(v,ctx)=>{
-        const t=ctx.dataset.data.reduce((a,b)=>a+b,0);
-        return t>0&&v/t>0.08?ctx.chart.data.labels[ctx.dataIndex]:'';
-      }}}}
-  });
-}
-</script>
-</body>
-</html>
