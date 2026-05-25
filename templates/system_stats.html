@@ -14,7 +14,7 @@
 html,body{margin:0;padding:0;height:100%;background:#040e1f;font-family:'Microsoft YaHei','PingFang SC',sans-serif;color:#c8e6ff;overflow-x:hidden;}
 .layout-wrap{display:flex;min-height:100vh;}
 /* 侧边栏 */
-.sidebar{width:200px;min-width:200px;flex-shrink:0;background:linear-gradient(180deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);box-shadow:4px 0 20px rgba(0,0,0,0.15);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:100;}
+.sidebar{width:200px;min-width:200px;flex-shrink:0;background:linear-gradient(180deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);box-shadow:4px 0 20px rgba(0,0,0,0.15);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:100;display:flex;flex-direction:column;}
 .sidebar h5{font-size:18px;font-weight:900;line-height:1.5;text-align:center;border:2px solid #3498db;border-radius:8px;padding:6px 4px;margin-bottom:10px;color:#ecf0f1;font-family:'SimHei','Microsoft YaHei','微软雅黑',sans-serif;}
 .sidebar .nav-link{color:#ecf0f1;font-size:16px;font-family:'SimHei','Microsoft YaHei','微软雅黑',sans-serif;margin:6px 15px;padding:8px 12px;border-radius:6px;display:block;text-decoration:none;transition:all .2s;}
 .sidebar .nav-link:hover,.sidebar .nav-link.active{background:#34495e;color:white;border-radius:6px;}
@@ -97,13 +97,57 @@ canvas{display:block;}
   <!-- 侧边栏 -->
   <div class="sidebar">
     <h5><img src="/static/badge.png" style="height:28px;vertical-align:middle;margin-right:4px;">江汉区交通大队<br>案件管理系统</h5>
-    <a href="{{ url_for('index') }}" class="nav-link"><i class="fas fa-home fa-fw"></i> 案件首页</a>
-    <a href="{{ url_for('stats.command_stats') }}" class="nav-link"><i class="fas fa-chart-line fa-fw"></i> 指挥中心统计</a>
-    <a href="{{ url_for('stats.stats') }}" class="nav-link"><i class="fas fa-chart-bar fa-fw"></i> 案件统计</a>
-    <a href="{{ url_for('stats.group_stats') }}" class="nav-link"><i class="fas fa-users fa-fw"></i> 办案组统计</a>
-    <a href="{{ url_for('system.system_stats') }}" class="nav-link active"><i class="fas fa-database fa-fw"></i> 系统统计</a>
-    <div class="sb-footer mt-auto">
-      <div>{{ session.get('username','') }}</div>
+    <nav>
+    {% if session.get('role') in ('command', 'admin') %}
+    <a href="{{ url_for('incident.incident_list') }}" class="nav-link"><i class="fas fa-phone-alt fa-fw"></i> 接警单</a>
+    {% endif %}
+    {% if session.get('role') in ('officer', 'dispatcher', 'admin') %}
+    <a href="{{ url_for('incident.my_dispatches') }}" class="nav-link"><i class="fas fa-tasks fa-fw"></i> 我的派单</a>
+    {% endif %}
+    {% if session.get('role') in ('clerk', 'officer', 'reviewer', 'admin', 'dispatcher') %}
+    <a href="{{ url_for('case.manage_cases') }}" class="nav-link"><i class="fas fa-pen fa-fw"></i> 录入案件</a>
+    {% endif %}
+    {% if session.get('role') in ('officer', 'clerk', 'video_officer') %}
+    <a href="{{ url_for('case.my_cases') }}" class="nav-link"><i class="fas fa-folder-open fa-fw"></i> 我的案件</a>
+    {% endif %}
+    <a href="{{ url_for('case.search_case') }}" class="nav-link"><i class="fas fa-search fa-fw"></i> 案件查询</a>
+    {% if session.get('role') not in ('command', 'statistician', 'reviewer') and not session.get('unit', '').startswith('\u4e8b\u6545\u961f-') %}
+    <a href="{{ url_for('case.case_archive') }}" class="nav-link"><i class="fas fa-clipboard-list fa-fw"></i> 来队备案</a>
+    {% endif %}
+    {% if session.get('role') not in ('command', 'statistician') %}
+    <a href="{{ url_for('case.closed_case_review') }}" class="nav-link"> <i class="fas fa-check-circle fa-fw"></i> 已结案审核</a>
+    {% endif %}
+    {% if session.get('role') in ('command', 'reviewer', 'admin') %}
+      {% if not session.get('unit', '').startswith('事故队-') %}
+      <a href="{{ url_for('stats.command_stats') }}" class="nav-link"><i class="fas fa-chart-bar fa-fw"></i> 指挥中心统计</a>
+      {% endif %}
+    {% endif %}
+    {% if session.get('role') in ('officer', 'reviewer', 'admin', 'statistician') and not session.get('unit', '').startswith('\u4e8b\u6545\u961f-') %}
+    <a href="{{ url_for('stats.stats') }}" class="nav-link"><i class="fas fa-chart-pie fa-fw"></i> 案件统计</a>
+    {% endif %}
+    {% if session.get('role') in ('officer', 'admin') and not session.get('unit', '').startswith('事故队-') %}
+    <a href="{{ url_for('stats.group_stats') }}" class="nav-link"><i class="fas fa-chart-line fa-fw"></i> 办案组统计</a>
+    {% endif %}
+    {% if session.get('role') in ('admin', 'reviewer') %}
+    <a href="{{ url_for('system.system_stats') }}" class="nav-link active"><i class="fas fa-chart-simple fa-fw"></i> 系统统计分析</a>
+    {% endif %}
+    {% if session.get('role') in ('reviewer', 'admin', 'dispatcher', 'command') %}
+    <a href="{{ url_for('reconcile.reconcile_index') }}" class="nav-link"><i class="fas fa-scale-balanced fa-fw"></i> 警情对账</a>
+    {% endif %}
+    {% if session.get('role') in ('reviewer', 'admin') %}
+    <a href="{{ url_for('case.modification_requests') }}" class="nav-link">📋 修改审批</a>
+    {% endif %}
+    {% if session.get('role') in ('dispatcher', 'admin') %}
+    <a href="{{ url_for('case.case_reviews') }}" class="nav-link"><i class="fas fa-clipboard-check fa-fw"></i> 定责/结案审核</a>
+    {% endif %}
+    {% if session.get('role') == 'admin' %}
+    <a href="{{ url_for('user.list_users') }}" class="nav-link"><i class="fas fa-users fa-fw"></i> 用户管理</a>
+    <a href="{{ url_for('system.system_settings') }}" class="nav-link"><i class="fas fa-gear fa-fw"></i> 系统设置</a>
+    {% endif %}
+    </nav>
+    <div class="sb-footer" style="margin-top:auto;">
+      <div class="small" style="color:#fff">当前用户：{{ session.get('username','') }}</div>
+      <div class="small" style="color:#b8c7d3">版本号：{{ app_version }}</div>
       <div><a href="{{ url_for('logout') }}" class="text-decoration-none" style="color:#3a5a7a">退出登录</a></div>
     </div>
   </div>
