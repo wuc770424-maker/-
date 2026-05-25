@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% block title %}{% if action == 'add' %}新增用户{% else %}编辑用户{% endif %} - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
 <div class="container mt-4" style="max-width:500px;">
@@ -38,6 +38,7 @@
                 <option value="机动队" {% if user and user.unit == '机动队' %}selected{% endif %}>机动队</option>
                 <option value="事故队" {% if user and user.unit == '事故队' %}selected{% endif %}>事故队</option>
                 <option value="指挥中心" {% if user and user.unit == '指挥中心' %}selected{% endif %}>指挥中心</option>
+                <option value="视频快处" {% if user and user.unit == '视频快处' %}selected{% endif %}>视频快处</option>
                 <option value="数据统计" {% if user and user.unit == '数据统计' %}selected{% endif %}>数据统计</option>
             </select>
         </div>
@@ -46,7 +47,7 @@
             var roleSelect = document.getElementById('role-select');
             var unitField = document.getElementById('unit-field');
             function toggleUnit() {
-                var show = (roleSelect.value === 'dispatcher' || roleSelect.value === 'officer' || roleSelect.value === 'statistician');
+                var show = (roleSelect.value === 'dispatcher' || roleSelect.value === 'officer' || roleSelect.value === 'statistician' || roleSelect.value === 'video_officer');
                 unitField.style.display = show ? 'block' : 'none';
             }
             roleSelect.addEventListener('change', toggleUnit);
@@ -58,3 +59,4 @@
     </form>
 </div>
 {% endblock %}
+

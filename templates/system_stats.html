@@ -1,4 +1,4 @@
-<!-- 系统统计分析 - 科技大屏（独立页面） -->
+﻿<!-- 系统统计分析 - 科技大屏（独立页面） -->
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -111,10 +111,10 @@ canvas{display:block;}
     <a href="{{ url_for('case.my_cases') }}" class="nav-link"><i class="fas fa-folder-open fa-fw"></i> 我的案件</a>
     {% endif %}
     <a href="{{ url_for('case.search_case') }}" class="nav-link"><i class="fas fa-search fa-fw"></i> 案件查询</a>
-    {% if session.get('role') not in ('command', 'statistician', 'reviewer') and not session.get('unit', '').startswith('\u4e8b\u6545\u961f-') %}
+    {% if session.get('role') not in ('command', 'statistician', 'reviewer', 'video_officer') and not session.get('unit', '').startswith('\u4e8b\u6545\u961f-') %}
     <a href="{{ url_for('case.case_archive') }}" class="nav-link"><i class="fas fa-clipboard-list fa-fw"></i> 来队备案</a>
     {% endif %}
-    {% if session.get('role') not in ('command', 'statistician') %}
+    {% if session.get('role') not in ('command', 'statistician', 'video_officer') %}
     <a href="{{ url_for('case.closed_case_review') }}" class="nav-link"> <i class="fas fa-check-circle fa-fw"></i> 已结案审核</a>
     {% endif %}
     {% if session.get('role') in ('command', 'reviewer', 'admin') %}
@@ -447,4 +447,6 @@ new Chart(document.getElementById('unitChart'),{
     scales:{x:{stacked:true,ticks:{font:{size:9},maxRotation:35,color:'#4a9abe'},grid:{display:false}},
             y:{stacked:true,ticks:{font:{size:9}},grid:{color:'rgba(0,180,255,0.08)'}}}}
 });
+
+
 
