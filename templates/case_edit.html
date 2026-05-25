@@ -94,12 +94,11 @@
     value="{% if case['case_status']=='assigned' %}已定责{% elif case['case_status']=='closed' %}已结案{% else %}{{ case['case_status'] }}{% endif %}"
     readonly style="background:#f8f9fa;">
 {% else %}
-  <!-- admin/dispatcher/reviewer：可直接修改状态 -->
-  <select name="case_status" class="form-select">
-    <option value="under_investigation" {% if case['case_status']=='under_investigation' %}selected{% endif %}>调查中</option>
-    <option value="assigned" {% if case['case_status']=='assigned' %}selected{% endif %}>已定责</option>
-    <option value="closed" {% if case['case_status']=='closed' %}selected{% endif %}>已结案</option>
-  </select>
+  <!-- admin/dispatcher/reviewer：只读显示，通过审核流程变更状态 -->
+  <input type="hidden" name="case_status" value="{{ case['case_status'] }}">
+  <input type="text" class="form-control"
+    value="{% if case['case_status']=='under_investigation' %}调查中{% elif case['case_status']=='assigned' %}已定责{% elif case['case_status']=='closed' %}已结案{% else %}{{ case['case_status'] }}{% endif %}"
+    readonly style="background:#f8f9fa;">
 {% endif %}
 </div>
 
@@ -149,6 +148,9 @@
 </div>
 <div class="col-12 mt-4">
 <button type="submit" class="btn btn-primary">💾 保存修改</button>
+{% if case['case_status'] != 'closed' and not pending_review %}
+<button type="button" class="btn btn-warning ms-2" data-bs-toggle="modal" data-bs-target="#submitReviewModal">📤 提交结案审核</button>
+{% endif %}
 {% if session.get("role") in ("dispatcher", "admin") and case["case_status"] != "closed" %}
 <button type="button" class="btn btn-success ms-2" onclick="showEditQuickClose({{ case["id"] }}, '{{ case["case_number"] }}')">✅ 结案</button>
 {% endif %}
@@ -299,7 +301,7 @@ function showEditQuickClose(caseId, caseNumber) {
 </script>
 
 <!-- 办案组提交定责/结案审核弹窗 -->
-{% if is_case_group_officer and case['case_status'] == 'under_investigation' and not pending_review %}
+{% if not pending_review %}
 <div class="modal fade" id="submitReviewModal" tabindex="-1">
   <div class="modal-dialog">
     <div class="modal-content">
@@ -338,8 +340,12 @@ function showEditQuickClose(caseId, caseNumber) {
           <textarea name="requester_note" class="form-control" rows="3"
             placeholder="如：定责书编号、相关证据已收集完毕等..."></textarea>
         </div>
-        <div class="alert alert-warning py-2 small">
-          ⚠️ 提交前请确保纸质文件已准备好，交由调度李芳核对。
+        <div class="form-check mb-3 border rounded p-3 bg-light">
+          <input class="form-check-input" type="checkbox" id="review_papers_ready" style="width:20px;height:20px;">
+          <label class="form-check-label fw-bold ms-2" for="review_papers_ready" style="font-size:16px;cursor:pointer;">
+            ✅ 确认纸质资料已完整、已准备好，可以提交审核
+          </label>
+          <div class="text-muted small mt-2 ms-1">请确保定责书、证据材料等纸质文件已齐全再提交</div>
         </div>
       </div>
       <div class="modal-footer">
@@ -357,15 +363,21 @@ function showEditQuickClose(caseId, caseNumber) {
 // 审核申请弹窗：选择目标状态后才激活提交按钮
 (function(){
   var sel = document.getElementById('review_target_status');
+  var chk = document.getElementById('review_papers_ready');
   var btn = document.getElementById('submitReviewBtn');
-  if(sel && btn){
-    sel.addEventListener('change', function(){ btn.disabled = !this.value; });
+  function updateBtn() {
+    if(btn) btn.disabled = !(sel && sel.value && chk && chk.checked);
   }
+  if(sel) sel.addEventListener('change', updateBtn);
+  if(chk) chk.addEventListener('change', updateBtn);
+  // 弹窗打开时重置复选框并计算按钮状态
 
   // 弹窗打开时同步主表单字段值到隐藏字段
   var modal = document.getElementById('submitReviewModal');
   if(modal){
     modal.addEventListener('show.bs.modal', function(){
+      if(chk) { chk.checked = false; }
+      updateBtn();
       var fields = ['accident_time','accident_location','case_type','description',
                     'settlement_number','officer_name','vehicle_plates','contact_info','vehicle_impounded','weather'];
       fields.forEach(function(f){

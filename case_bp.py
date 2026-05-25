@@ -83,6 +83,11 @@ def search_case():
         sql += ' AND c.id IN (SELECT case_id FROM parties WHERE vehicle_type = ?)'
         params.append(filters['vehicle_type'])
 
+    # 事故队成员查询时，不显示1-4中队和机动队的案件
+    user_unit = session.get('unit', '')
+    if user_unit.startswith('事故队-'):
+        sql += " AND (u2.unit NOT IN ('一中队','二中队','三中队','四中队','机动队') OR u2.unit IS NULL)"
+
     db = get_db()
     total = db.execute(f'SELECT COUNT(*) FROM ({sql})', params).fetchone()[0]
     total_pages = (total + per_page - 1) // per_page if total > 0 else 1
@@ -1221,8 +1226,8 @@ def edit_case(case_id):
         new_case_status = data.get('case_status', 'under_investigation')
 
         # ===== 办案组结案/定责拦截：必须走调度审核流程 =====
-        if is_case_group_officer() and new_case_status in ('closed', 'assigned') \
-                and case['case_status'] == 'under_investigation':
+        if new_case_status in ('closed', 'assigned') \
+                and case['case_status'] in ('under_investigation', 'case_created'):
             # 检查是否已有待审核申请
             existing = db.execute(
                 "SELECT id FROM case_review_requests WHERE case_id=? AND status='pending'",
@@ -1296,7 +1301,7 @@ def edit_case(case_id):
                 case_id
             ))
             # 同步更新关联的接警单状态（案件结案/定责时同步 incidents 表）
-            if new_case_status in ('closed', 'assigned') and case.get('incident_id'):
+            if new_case_status in ('closed', 'assigned') and case['incident_id']:
                 inc_new_status = 'closed' if new_case_status == 'closed' else 'archived'
                 db.execute(
                     'UPDATE incidents SET case_status=?, status=? WHERE id=?',

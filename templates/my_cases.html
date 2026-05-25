@@ -68,13 +68,8 @@
     {% set status_labels = {'pending':'待处理','unit_assigned':'已派单位','dispatched':'已派警','accepted':'已接单','case_created':'已建案','under_investigation':'调查中','assigned':'已定责','closed':'已结案','archived':'已归档','returned':'已退回','forwarded':'已转发','rejected':'已驳回','draft':'草稿','submitted':'待审核','approved':'已批准'} %}
     {% set status_colors = {'pending':'warning','unit_assigned':'primary','dispatched':'warning','accepted':'secondary','case_created':'success','under_investigation':'warning','assigned':'info','closed':'success','archived':'secondary','returned':'danger','forwarded':'secondary','rejected':'danger'} %}
     <span class="badge bg-{{ status_colors.get(c['case_status'], 'secondary') }}">
-      {{ status_labels.get(c['case_status'], c['case_status']) }}
+      {% if c['has_pending_review'] %}已提交审核{% else %}{{ status_labels.get(c['case_status'], c['case_status']) }}{% endif %}
     </span>
-    {% if c['has_pending_review'] %}
-      <span class="badge bg-info ms-1" title="等待调度审核{{ '定责' if c['pending_review_type']=='assigned' else '结案' }}">
-        待审核
-      </span>
-    {% endif %}
   </td>
   <td>
     {% set type_labels = {'property_damage':'财产损失事故','collision':'碰撞事故','injury':'伤人事故','fatality':'死亡事故',

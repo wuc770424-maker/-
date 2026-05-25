@@ -84,7 +84,6 @@ select option{background:#061830;color:#c8e6ff;}
 <div class="sidebar">
   <h5><img src="/static/badge.png" style="height:28px;vertical-align:middle;margin-right:4px;">江汉区交通大队<br>案件管理系统</h5>
   <nav>
-    <a href="{{ url_for('index') }}" class="nav-link"><i class="fas fa-gavel"></i> 案件列表</a>
     {% if session.get('role') in ('command','admin') %}
     <a href="{{ url_for('incident.incident_list') }}" class="nav-link"><i class="fas fa-phone-alt"></i> 接警单
       {% if incident_pending_count > 0 %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ incident_pending_count }}</span>{% endif %}
