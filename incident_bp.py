@@ -110,8 +110,14 @@ def incident_list():
         cond += ' AND i.assigned_unit = ?'
         params.append(user_unit)
     if session.get('role') == 'officer':
-        cond += ' AND i.dispatched_to = ?'
-        params.append(session['user_id'])
+        user_unit = session.get('unit', '')
+        if user_unit.startswith('事故队-'):
+            cond += ' AND (i.dispatched_to = ? OR (i.dispatched_unit = ? AND i.dispatched_to IS NULL))'
+            params.append(session['user_id'])
+            params.append(user_unit)
+        else:
+            cond += ' AND i.dispatched_to = ?'
+            params.append(session['user_id'])
     if status_filter:
         if status_filter == 'returned':
             # 已转派：查 incident_logs 中有"转派"记录的案件（含 returned/forwarded/reassigned）
@@ -670,6 +676,26 @@ def assign_unit(iid):
             flash('事故队只能派给调度员（周艳/李芳）', 'error')
             return redirect(url_for('incident.incident_detail', iid=iid))
 
+    # 指挥中心直接派发给办案组（事故队-三组 ~ 事故队-九组等）
+    if assigned_unit.startswith('事故队-'):
+        db = get_db()
+        inc = db.execute('SELECT received_at FROM incidents WHERE id=?', (iid,)).fetchone()
+        archive_no = gen_archive_no(inc['received_at']) if inc else gen_archive_no(None)
+        try:
+            db.execute('''UPDATE incidents SET assigned_unit=?, status='dispatched',
+                          dispatched_to=NULL, dispatched_unit=?,
+                          dispatched_at=datetime('now','localtime'), archive_no=?
+                          WHERE id=? AND status='pending' ''',
+                       (assigned_unit, assigned_unit, archive_no, iid))
+            db.execute('''INSERT INTO incident_logs (incident_id, action, detail, operator_id)
+                          VALUES (?, ?, ?, ?)''',
+                       (iid, '派发办案组', f'指挥中心直接派发给 {assigned_unit}', session['user_id']))
+            db.commit()
+            flash(f'已成功派发给 {assigned_unit}', 'success')
+        except Exception as e:
+            flash(f'派发失败：{str(e)}', 'error')
+        return redirect(url_for('incident.incident_detail', iid=iid))
+
     db = get_db()
     try:
         if officer_id:
@@ -1138,6 +1164,17 @@ def my_dispatches():
     role = session.get('role')
     if role not in ('officer', 'dispatcher', 'admin', 'statistician'):
         return redirect(url_for('index'))
+    
+    # 事故队调度员不再需要我的派单（指挥中心已直接派发给办案组）
+    if role == 'dispatcher':
+        db_check = get_db()
+        u = db_check.execute('SELECT unit FROM users WHERE id=?', (session['user_id'],)).fetchone()
+        if u and u['unit'] == '事故队':
+            flash('事故队调度员已无需使用此页面，指挥中心已直接派发给办案组', 'info')
+            return render_template('my_dispatches.html', incidents=[], status_counts={},
+                                   role=role, status_filter='all',
+                                   is_dispatcher=True, is_officer=False,
+                                   my_unit='事故队')
 
     # 状态筛选参数：all-全部，pending-未派发，dispatched-已派单，processing-处理中，done-已完成
     # 调度员默认只看待派单，其他角色看全部

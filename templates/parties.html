@@ -25,6 +25,17 @@
 </select>
 </div>
 <div class="col-md-6">
+<label class="form-label">事故责任</label>
+<select name="liability" class="form-select">
+<option value="">请选择</option>
+<option value="全责">全责</option>
+<option value="主责">主责</option>
+<option value="同责">同责</option>
+<option value="次责">次责</option>
+<option value="无责">无责</option>
+</select>
+</div>
+<div class="col-md-6">
 <label class="form-label">证件类型</label>
 <select name="identity_type" class="form-select">
 <option value="id_card" selected>身份证</option>
@@ -39,6 +50,10 @@
 <div class="col-md-6">
 <label class="form-label">联系电话</label>
 <input type="tel" name="contact_phone" class="form-control" placeholder="如：13800138000">
+</div>
+<div class="col-md-6">
+<label class="form-label">车牌号</label>
+<input type="text" name="vehicle_plate" class="form-control" placeholder="如：鄂A12345">
 </div>
 <div class="col-12">
 <label class="form-label">地址</label>
@@ -58,9 +73,11 @@
 <thead class="table-light">
 <tr>
 <th>角色</th>
+<th>责任</th>
 <th>姓名</th>
 <th>证件号码</th>
 <th>联系电话</th>
+<th>车牌号</th>
 <th>地址</th>
 <th>操作</th>
 </tr>

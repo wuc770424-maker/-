@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}案件对账 - 事故队案件建档审核{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4>
+    📋 案件对账
+    <small class="text-muted fs-6">事故队办案组案件建档/定责/结案情况</small>
+  </h4>
+  <a href="{{ url_for('index') }}" class="btn btn-secondary btn-sm">← 返回首页</a>
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-body py-2">
+    <p class="mb-0 text-muted small">
+      <i class="bi bi-info-circle"></i>
+      显示所有指挥室派发给事故队各办案组的案件及事故队接警直录案件。
+      可查看每个案件的负责人、是否已建档、定责/结案状态。
+    </p>
+  </div>
+</div>
+
+<ul class="nav nav-tabs mb-3" id="reconTabs">
+  <li class="nav-item">
+    <a class="nav-link active" data-bs-toggle="tab" href="#byGroup">按办案组查看</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link" data-bs-toggle="tab" href="#allCases">全部案件列表</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link" data-bs-toggle="tab" href="#directCases">接警直录案件</a>
+  </li>
+</ul>
+
+<div class="tab-content">
+  <div class="tab-pane fade show active" id="byGroup">
+    {% for group in group_list %}
+    {% set group_incidents = rows | selectattr("assigned_unit", "equalto", group) | list %}
+    {% if group_incidents %}
+    <div class="card mb-3">
+      <div class="card-header fw-bold">{{ group }}（{{ group_incidents | length }} 件）</div>
+      <div class="card-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>警情编号</th>
+              <th>推送时间</th>
+              <th>事故时间</th>
+              <th>地点</th>
+              <th>负责人</th>
+              <th>是否建档</th>
+              <th>案件编号</th>
+              <th>案件状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inc in group_incidents %}
+            <tr>
+              <td><a href="{{ url_for('incident.incident_detail', iid=inc['incident_id']) }}">{{ inc['incident_number'] }}</a></td>
+              <td class="text-nowrap">
+                {% set dispatch_time = inc['dispatched_at'] or inc['received_at'] %}
+                {{ dispatch_time[:16] if dispatch_time else '-' }}
+                {% if inc['overdue'] %}
+                <span class="badge bg-danger ms-1">⚠️ {{ inc['dispatch_days'] }}天未建档</span>
+                {% endif %}
+              </td>
+              <td class="text-nowrap">{{ (inc['accident_time'] or inc['received_at'])[:16] }}</td>
+              <td class="text-truncate" style="max-width:150px;">{{ inc['location'] }}</td>
+              <td>{{ inc['officer_name'] or '-' }}</td>
+              <td>
+                {% if inc['case_id'] %}
+                <span class="badge bg-success">已建档</span>
+                {% else %}
+                <span class="badge bg-danger">未建档</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if inc['case_id'] %}
+                <a href="{{ url_for('case.edit_case', case_id=inc['case_id']) }}">{{ inc['case_number'] }}</a>
+                {% else %}
+                <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if inc['case_status'] == 'closed' %}
+                <span class="badge bg-success">已结案</span>
+                {% elif inc['case_status'] == 'assigned' %}
+                <span class="badge bg-warning text-dark">已定责</span>
+                {% elif inc['case_status'] == 'under_investigation' %}
+                <span class="badge bg-info text-dark">调查中</span>
+                {% elif inc['case_status'] == 'case_created' %}
+                <span class="badge bg-secondary">已建档</span>
+                {% else %}
+                <span class="text-muted">{{ inc['case_status'] or '-' }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+    {% if not rows %}
+    <div class="text-center py-4 text-muted">暂无数据</div>
+    {% endif %}
+  </div>
+
+  <div class="tab-pane fade" id="allCases">
+    <div class="table-responsive">
+      <table class="table table-hover table-sm">
+        <thead class="table-light">
+          <tr>
+            <th>警情编号</th>
+            <th>派往单位</th>
+            <th>推送时间</th>
+            <th>事故时间</th>
+            <th>地点</th>
+            <th>负责人</th>
+            <th>是否建档</th>
+            <th>案件编号</th>
+            <th>案件状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inc in rows %}
+          <tr>
+            <td><a href="{{ url_for('incident.incident_detail', iid=inc['incident_id']) }}">{{ inc['incident_number'] }}</a></td>
+            <td><span class="badge bg-secondary">{{ inc['assigned_unit'] }}</span></td>
+            <td class="text-nowrap">
+              {% set dispatch_time = inc['dispatched_at'] or inc['received_at'] %}
+              {{ dispatch_time[:16] if dispatch_time else '-' }}
+              {% if inc['overdue'] %}
+              <span class="badge bg-danger ms-1">⚠️ {{ inc['dispatch_days'] }}天未建档</span>
+              {% endif %}
+            </td>
+            <td class="text-nowrap">{{ (inc['accident_time'] or inc['received_at'])[:16] }}</td>
+            <td class="text-truncate" style="max-width:150px;">{{ inc['location'] }}</td>
+            <td>{{ inc['officer_name'] or '-' }}</td>
+            <td>
+              {% if inc['case_id'] %}
+              <span class="badge bg-success">已建档</span>
+              {% else %}
+              <span class="badge bg-danger">未建档</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if inc['case_id'] %}
+              <a href="{{ url_for('case.edit_case', case_id=inc['case_id']) }}">{{ inc['case_number'] }}</a>
+              {% else %}
+              <span class="text-muted">-</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if inc['case_status'] == 'closed' %}
+              <span class="badge bg-success">已结案</span>
+              {% elif inc['case_status'] == 'assigned' %}
+              <span class="badge bg-warning text-dark">已定责</span>
+              {% elif inc['case_status'] == 'under_investigation' %}
+              <span class="badge bg-info text-dark">调查中</span>
+              {% else %}
+              <span class="text-muted">{{ inc['case_status'] or '-' }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          {% if not rows %}
+          <tr><td colspan="8" class="text-center text-muted py-4">暂无数据</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="tab-pane fade" id="directCases">
+    <div class="table-responsive">
+      <table class="table table-hover table-sm">
+        <thead class="table-light">
+          <tr>
+            <th>案件编号</th>
+            <th>事故时间</th>
+            <th>地点</th>
+            <th>录入人</th>
+            <th>负责人</th>
+            <th>定责书号</th>
+            <th>案件状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in direct_cases %}
+          <tr>
+            <td><a href="{{ url_for('case.edit_case', case_id=c['case_id']) }}">{{ c['case_number'] or '(未编号)' }}</a></td>
+            <td class="text-nowrap">{{ (c['accident_time'] or '')[:16] }}</td>
+            <td class="text-truncate" style="max-width:150px;">{{ c['accident_location'] }}</td>
+            <td>{{ c['creator_name'] }}<br><small class="text-muted">{{ c['creator_unit'] }}</small></td>
+            <td>{{ c['officer_name'] or '-' }}</td>
+            <td>{{ c['settlement_number'] or '-' }}</td>
+            <td>
+              {% if c['case_status'] == 'closed' %}
+              <span class="badge bg-success">已结案</span>
+              {% elif c['case_status'] == 'assigned' %}
+              <span class="badge bg-warning text-dark">已定责</span>
+              {% elif c['case_status'] == 'under_investigation' %}
+              <span class="badge bg-info text-dark">调查中</span>
+              {% else %}
+              <span class="text-muted">{{ c['case_status'] or '-' }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+          {% if not direct_cases %}
+          <tr><td colspan="7" class="text-center text-muted py-4">暂无数据</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

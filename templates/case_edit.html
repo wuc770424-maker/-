@@ -20,20 +20,102 @@
 <!-- 待调度审核提示（办案组提交了定责/结案申请） -->
 {% if pending_review %}
 {% set type_label = '已定责' if pending_review['request_type'] == 'assigned' else '已结案' %}
-<div class="alert alert-info alert-dismissible fade show" role="alert">
+<div class="alert alert-info" role="alert">
   <div class="d-flex align-items-start">
     <span class="me-2" style="font-size:1.3em;">📋</span>
     <div>
-      <strong>等待调度李芳审核：</strong>
-      已于 {{ pending_review['requested_at'] }} 提交【{{ type_label }}】审核申请，
-      请等待调度核对纸质文件后确认。
-      {% if session['role'] in ('dispatcher', 'admin') %}
-      <a href="{{ url_for('case.case_reviews') }}" class="alert-link ms-2">前往审核列表 →</a>
+      <strong>等待审核员审核：</strong>
+      已于 {{ pending_review['requested_at'] }} 提交【{{ type_label }}】审核申请。
+      {% if session["role"] in ("dispatcher", "admin", "事故队审核") %}
+      <div class="mt-2">
+        <button type="button" class="btn btn-sm btn-success me-2" data-bs-toggle="modal" data-bs-target="#reviewApproveModal{{ pending_review["id"] }}">
+          ✅ 审核通过
+        </button>
+        <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#reviewRejectModal{{ pending_review["id"] }}">
+          ❌ 驳回
+        </button>
+      </div>
       {% endif %}
     </div>
   </div>
-  <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
 </div>
+
+{% if session["role"] in ("dispatcher", "admin", "事故队审核") and pending_review %}
+<!-- 审核通过弹窗 -->
+<div class="modal fade" id="reviewApproveModal{{ pending_review["id"] }}" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-success bg-opacity-10">
+        <h5 class="modal-title">✅ 审核通过确认</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for("case.approve_case_review", review_id=pending_review["id"]) }}">
+      <div class="modal-body">
+        <p>案件：<strong>{{ case["case_number"] }}</strong></p>
+        <p>
+          申请将案件标记为：
+          <span class="badge {% if pending_review["request_type"]=="assigned" %}bg-warning text-dark{% else %}bg-success{% endif %} fs-6">
+            {{ type_label }}
+          </span>
+        </p>
+        <div class="alert alert-warning py-2 small">
+          <strong>⚠️ 请确认已核对对应纸质文件原件！</strong><br>
+          审核通过后案件状态将立即变更，不可撤销。
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">审核意见 <span class="text-danger">*</span></label>
+          <select name="reviewer_comment" class="form-select" required>
+            <option value="">-- 请选择 --</option>
+            <option value="纸质材料齐全，核对无误，审核通过">纸质材料齐全，核对无误，审核通过</option>
+            <option value="已核对纸质文件，信息一致，审核通过">已核对纸质文件，信息一致，审核通过</option>
+            <option value="定责书及证据材料齐全，审核通过">定责书及证据材料齐全，审核通过</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-success">确认审核通过</button>
+      </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 驳回弹窗 -->
+<div class="modal fade" id="reviewRejectModal{{ pending_review["id"] }}" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger bg-opacity-10">
+        <h5 class="modal-title">❌ 驳回申请</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for("case.reject_case_review", review_id=pending_review["id"]) }}">
+      <div class="modal-body">
+        <p>案件：<strong>{{ case["case_number"] }}</strong></p>
+        <div class="mb-3">
+          <label class="form-label fw-bold">驳回理由 <span class="text-danger">*</span></label>
+          <select name="reviewer_comment" class="form-select" required>
+            <option value="">-- 请选择驳回原因 --</option>
+            <option value="资料不齐">资料不齐</option>
+            <option value="材料错误">材料错误</option>
+            <option value="纸质文件未签字">纸质文件未签字</option>
+            <option value="定责书编号有误">定责书编号有误</option>
+            <option value="当事人信息不符">当事人信息不符</option>
+            <option value="事故类型选择错误">事故类型选择错误</option>
+            <option value="证据不充分">证据不充分</option>
+            <option value="其他原因">其他原因</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-danger">确认驳回</button>
+      </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endif %}
 
 <form method="POST">
@@ -85,7 +167,7 @@
   </div>
   <div class="form-text text-warning">
     <i class="bi bi-info-circle"></i>
-    定责/结案需提交调度李芳审核，核对纸质文件后方可生效
+    定责/结案需提交审核员审核，核对纸质文件后方可生效
   </div>
 {% elif is_case_group_officer and case['case_status'] in ('assigned', 'closed') %}
   <!-- 办案组：已定责/已结案后只读显示 -->
@@ -145,6 +227,172 @@
 <div class="col-12">
 <label class="form-label">案情描述</label>
 <textarea name="description" class="form-control" rows="4" placeholder="详细描述事故经过、责任认定等情况...">{{ case['description'] or '' }}</textarea>
+</div>
+<div class="col-12 mt-4">
+<h5 class="mt-3">👥 事故当事人信息</h5>
+<p class="text-muted small">可录入多方当事人（甲方/乙方/丙方），点击「➕」添加更多行</p>
+<div id="parties-container">
+  {% if parties %}
+    {% for p in parties %}
+    <div class="row g-2 mb-2 party-row">
+      <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <select name="party_role_{{ loop.index0 }}" class="form-select form-select-sm">
+          <option value="甲方" {% if p["party_role"]=="甲方" %}selected{% endif %}>甲方</option>
+          <option value="乙方" {% if p["party_role"]=="乙方" %}selected{% endif %}>乙方</option>
+          <option value="丙方" {% if p["party_role"]=="丙方" %}selected{% endif %}>丙方</option>
+          <option value="丁方" {% if p["party_role"]=="丁方" %}selected{% endif %}>丁方</option>
+        </select>
+      </div>
+      <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <select name="party_liability_{{ loop.index0 }}" class="form-select form-select-sm">
+          <option value="">事故责任</option>
+          <option value="全责" {% if p["liability"]=="全责" %}selected{% endif %}>全责</option>
+          <option value="主责" {% if p["liability"]=="主责" %}selected{% endif %}>主责</option>
+          <option value="同责" {% if p["liability"]=="同责" %}selected{% endif %}>同责</option>
+          <option value="次责" {% if p["liability"]=="次责" %}selected{% endif %}>次责</option>
+          <option value="无责" {% if p["liability"]=="无责" %}selected{% endif %}>无责</option>
+        </select>
+      </div>
+      <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <input type="text" name="party_name_{{ loop.index0 }}" class="form-control form-control-sm" placeholder="姓名" value="{{ p["party_name"] or "" }}">
+      </div>
+      <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <input type="text" name="party_phone_{{ loop.index0 }}" class="form-control form-control-sm" placeholder="电话" value="{{ p["contact_phone"] or "" }}">
+      </div>
+      <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <select name="party_vehicle_{{ loop.index0 }}" class="form-select form-select-sm">
+          <option value="">交通方式</option>
+          <option value="步行" {% if p["vehicle_type"]=="步行" %}selected{% endif %}>步行</option>
+          <option value="电动自行车" {% if p["vehicle_type"]=="电动自行车" %}selected{% endif %}>电动自行车</option>
+          <option value="自行车" {% if p["vehicle_type"]=="自行车" %}selected{% endif %}>自行车</option>
+          <option value="摩托车" {% if p["vehicle_type"]=="摩托车" %}selected{% endif %}>摩托车</option>
+          <option value="电动摩托车" {% if p["vehicle_type"]=="电动摩托车" %}selected{% endif %}>电动摩托车</option>
+          <option value="小型汽车" {% if p["vehicle_type"]=="小型汽车" %}selected{% endif %}>小型汽车</option>
+          <option value="大型汽车" {% if p["vehicle_type"]=="大型汽车" %}selected{% endif %}>大型汽车</option>
+          <option value="出租车" {% if p["vehicle_type"]=="出租车" %}selected{% endif %}>出租车</option>
+          <option value="公交车" {% if p["vehicle_type"]=="公交车" %}selected{% endif %}>公交车</option>
+          <option value="货车" {% if p["vehicle_type"]=="货车" %}selected{% endif %}>货车</option>
+          <option value="其他" {% if p["vehicle_type"]=="其他" %}selected{% endif %}>其他</option>
+        </select>
+      </div>
+      <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <input type="text" name="party_plate_{{ loop.index0 }}" class="form-control form-control-sm" placeholder="车牌号" value="{{ p["vehicle_plate"] or "" }}">
+      </div>
+      <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <input type="text" name="party_id_{{ loop.index0 }}" class="form-control form-control-sm" placeholder="身份证号" value="{{ p["identity_number"] or "" }}">
+      </div>
+      <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <input type="text" name="party_address_{{ loop.index0 }}" class="form-control form-control-sm" placeholder="地址" value="{{ p["address"] or "" }}">
+      </div>
+      <div class="col-auto d-flex align-items-center">
+        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removePartyRow(this)">✕</button>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+  <!-- 默认一行 -->
+  <div class="row g-2 mb-2 party-row">
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_role_0" class="form-select form-select-sm">
+        <option value="甲方">甲方</option>
+        <option value="乙方">乙方</option>
+        <option value="丙方">丙方</option>
+        <option value="丁方">丁方</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_name_0" class="form-control form-control-sm" placeholder="姓名">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_phone_0" class="form-control form-control-sm" placeholder="电话">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_vehicle_0" class="form-select form-select-sm">
+        <option value="">交通方式</option>
+        <option value="步行">步行</option>
+        <option value="电动自行车">电动自行车</option>
+        <option value="自行车">自行车</option>
+        <option value="摩托车">摩托车</option>
+        <option value="电动摩托车">电动摩托车</option>
+        <option value="小型汽车">小型汽车</option>
+        <option value="大型汽车">大型汽车</option>
+        <option value="出租车">出租车</option>
+        <option value="公交车">公交车</option>
+        <option value="货车">货车</option>
+        <option value="其他">其他</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_id_0" class="form-control form-control-sm" placeholder="身份证号">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_address_0" class="form-control form-control-sm" placeholder="地址">
+    </div>
+    <div class="col-auto d-flex align-items-center">
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="removePartyRow(this)">✕</button>
+    </div>
+  </div>
+  {% endif %}
+</div>
+<button type="button" class="btn btn-sm btn-outline-primary mb-3" onclick="addPartyRow()">➕ 添加当事人</button>
+
+<script>
+let partyCount = {% if parties %}{{ parties|length }}{% else %}1{% endif %};
+function addPartyRow() {
+  const container = document.getElementById("parties-container");
+  const row = document.createElement("div");
+  row.className = "row g-2 mb-2 party-row";
+  row.innerHTML = `
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_role_${partyCount}" class="form-select form-control-sm">
+        <option value="甲方">甲方</option>
+        <option value="乙方">乙方</option>
+        <option value="丙方">丙方</option>
+        <option value="丁方">丁方</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_name_${partyCount}" class="form-control form-control-sm" placeholder="姓名">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_phone_${partyCount}" class="form-control form-control-sm" placeholder="电话">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_vehicle_${partyCount}" class="form-select form-select-sm">
+        <option value="">交通方式</option>
+        <option value="步行">步行</option>
+        <option value="电动自行车">电动自行车</option>
+        <option value="自行车">自行车</option>
+        <option value="摩托车">摩托车</option>
+        <option value="电动摩托车">电动摩托车</option>
+        <option value="小型汽车">小型汽车</option>
+        <option value="大型汽车">大型汽车</option>
+        <option value="出租车">出租车</option>
+        <option value="公交车">公交车</option>
+        <option value="货车">货车</option>
+        <option value="其他">其他</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_id_${partyCount}" class="form-control form-control-sm" placeholder="身份证号">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_address_${partyCount}" class="form-control form-control-sm" placeholder="地址">
+    </div>
+    <div class="col-auto d-flex align-items-center">
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="removePartyRow(this)">✕</button>
+    </div>
+  `;
+  container.appendChild(row);
+  partyCount++;
+}
+function removePartyRow(btn) {
+  const rows = document.querySelectorAll(".party-row");
+  if (rows.length > 1) {
+    btn.closest(".party-row").remove();
+  }
+}
+</script>
 </div>
 <div class="col-12 mt-4">
 <button type="submit" class="btn btn-primary">💾 保存修改</button>
@@ -312,7 +560,7 @@ function showEditQuickClose(caseId, caseNumber) {
       <form method="POST">
       <div class="modal-body">
         <p class="text-muted small mb-3">
-          提交后，<strong>调度李芳</strong>将核对纸质文件后进行审核确认，审核通过后案件状态才会变更。
+          提交后，<strong>审核员</strong>将核对纸质文件后进行审核确认，审核通过后案件状态才会变更。
         </p>
 
         <!-- 先保存其他字段（隐藏表单字段同步当前页面值） -->

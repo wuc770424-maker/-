@@ -44,9 +44,9 @@ def can_edit_case(case_creator_id, case_status=None, officer_name=None):
     user_role = session.get('role', '')
     user_id = session.get('user_id', 0)
     # 已结案：admin 和 dispatcher 可以直接编辑
-    if case_status == 'closed' and user_role not in ('admin', 'dispatcher'):
+    if case_status == 'closed' and user_role not in ('admin', 'dispatcher', '事故队接警', '事故队审核'):
         return False
-    if user_role in ('admin', 'command', 'dispatcher', 'reviewer'):
+    if user_role in ('admin', 'command', 'dispatcher', 'reviewer', '事故队接警', '事故队审核'):
         return True
     if user_role == 'officer':
         user_unit = session.get('unit', '')

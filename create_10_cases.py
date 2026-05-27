@@ -185,7 +185,7 @@ for i, d in enumerate(data):
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
         inc_id, d["inc_num"], d["received_at"], d["accident_time"], d["location"],
         d["incident_type"], d["caller_info"], d["description"], "command", "pending",
-        "290室", "290室", command_user_id, created_at, d["weather"]
+        NULL, NULL, command_user_id, created_at, d["weather"]
     ))
     
     # 派发

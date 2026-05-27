@@ -84,3 +84,92 @@ def reconcile_index():
         prev_date=prev_date,
         next_date=next_date,
         is_today=is_today)
+
+
+@bp.route('/case_review')
+def case_review():
+    from flask import session, redirect, url_for
+    from auth import require_role
+    if not session.get('logged_in'):
+        return redirect(url_for('login'))
+    if not require_role(('事故队审核', 'admin', 'dispatcher')):
+        return redirect(url_for('index'))
+
+    db = get_db()
+    
+    rows = db.execute("""
+        SELECT 
+            i.id as incident_id,
+            i.incident_number,
+            i.received_at,
+            i.dispatched_at,
+            i.accident_time,
+            i.location,
+            i.assigned_unit,
+            i.dispatched_unit,
+            i.status as inc_status,
+            i.case_status as inc_case_status,
+            c.id as case_id,
+            c.case_number,
+            c.case_status as case_status,
+            c.officer_name,
+            c.settlement_number,
+            u.username as creator_name
+        FROM incidents i
+        LEFT JOIN cases c ON c.incident_id = i.id
+        LEFT JOIN users u ON c.created_by = u.id
+        WHERE (i.assigned_unit LIKE '事故队-%' AND i.assigned_unit != '事故队')
+           OR (i.source = 'command' AND i.assigned_unit = '事故队')
+        ORDER BY i.received_at DESC
+    """).fetchall()
+    
+    # 转为 dict 以便添加计算字段
+    rows = [dict(r) for r in rows]
+
+    # 计算每个警情的推送天数 + 超期提醒（3天未建档）
+    now_dt = datetime.now()
+    for r in rows:
+        dispatch_str = r.get('dispatched_at') or r.get('received_at')
+        if dispatch_str:
+            try:
+                dt = datetime.fromisoformat(dispatch_str)
+                days_since = (now_dt - dt).days
+                r['dispatch_days'] = days_since
+                r['overdue'] = days_since >= 3 and not r.get('case_id')
+            except:
+                r['dispatch_days'] = None
+                r['overdue'] = False
+        else:
+            r['dispatch_days'] = None
+            r['overdue'] = False
+
+    direct_cases = db.execute("""
+        SELECT 
+            c.id as case_id,
+            c.case_number,
+            c.accident_time,
+            c.accident_location,
+            c.case_status,
+            c.officer_name,
+            c.settlement_number,
+            u.username as creator_name,
+            u.unit as creator_unit
+        FROM cases c
+        JOIN users u ON c.created_by = u.id
+        WHERE u.role = '事故队接警'
+           AND (c.incident_id IS NULL OR c.incident_id = 0)
+        ORDER BY c.accident_time DESC
+    """).fetchall()
+
+    groups = db.execute("""
+        SELECT DISTINCT unit FROM users 
+        WHERE unit LIKE '事故队-%' AND unit != '事故队'
+        ORDER BY unit
+    """).fetchall()
+    group_list = [r['unit'] for r in groups]
+
+    db.close()
+    return render_template('reconcile_case_review.html',
+        rows=rows,
+        direct_cases=direct_cases,
+        group_list=group_list)

@@ -88,7 +88,7 @@ def inject_globals():
                     dispatch_pending_count=0, my_dispatch_count=0,
                     returned_count=0, closed_review_count=0,
                     case_review_pending_count=0,
-                    app_version=app.config.get('APP_VERSION', 'CASE1.6'))
+                    app_version=app.config.get('APP_VERSION', 'CASE1.7'))
     try:
         defaults['license_status'] = license_control.status(app)
     except Exception:
@@ -112,7 +112,7 @@ def inject_globals():
         ''').fetchone()
 
         # 修改申请数（按角色过滤可见性）
-        if role in ('reviewer', 'admin', 'command', 'dispatcher'):
+        if role in ('reviewer', 'admin', 'command', 'dispatcher', '事故队审核'):
             defaults['pending_request_count'] = row['mod_pending']
 
         defaults['stale_case_count'] = row['stale']
@@ -125,7 +125,7 @@ def inject_globals():
             defaults['returned_count'] = row['returned']
         if role in ('dispatcher', 'officer', 'command', 'reviewer', 'admin', 'clerk', 'video_officer'):
             defaults['closed_review_count'] = row['closed_review']
-        if role in ('dispatcher', 'admin'):
+        if role in ('dispatcher', 'admin', '事故队审核'):
             defaults['case_review_pending_count'] = row['case_review']
 
         # ========== 角色专用查询 ==========
@@ -181,7 +181,7 @@ def can_edit_case(case_creator_id, case_status=None, case_officer_name=None):
     # 已结案：admin 和 dispatcher 可以直接编辑
     if case_status == 'closed' and user_role not in ('admin', 'dispatcher'):
         return False
-    if user_role in ('admin', 'command', 'dispatcher', 'reviewer'):
+    if user_role in ('admin', 'command', 'dispatcher', 'reviewer', '事故队接警'):
         return True
     if user_role == 'officer':
         # 办案组/中队/机动队：只能编辑本组未结案案件

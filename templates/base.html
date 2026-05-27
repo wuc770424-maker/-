@@ -63,11 +63,11 @@
 </a>
 {% endif %}
 
-{% if session.get('role') in ('clerk', 'officer', 'reviewer', 'admin', 'dispatcher') %}
+{% if session.get('role') in ('clerk', 'officer', 'reviewer', 'admin', 'dispatcher', '事故队接警') %}
 <a href="{{ url_for('case.manage_cases') }}" class="nav-link {% if request.endpoint == 'manage_cases' %}active{% endif %}"><i class="fas fa-pen"></i> 录入案件</a>
 {% endif %}
 
-{% if session.get('role') in ('officer', 'clerk', 'video_officer') %}
+{% if session.get('role') in ('officer', 'clerk', 'video_officer', '事故队接警') %}
 <a href="{{ url_for('case.my_cases') }}" class="nav-link {% if request.endpoint == 'my_cases' %}active{% endif %}"><i class="fas fa-folder-open"></i> 我的案件</a>
 {% endif %}
 
@@ -77,7 +77,7 @@
 {% endif %}
 
 <a href="{{ url_for('case.search_case') }}" class="nav-link {% if request.endpoint == 'search_case' %}active{% endif %}"><i class="fas fa-search"></i> 案件查询</a>
-{% if session.get('role') not in ('command', 'statistician', 'reviewer', 'video_officer') and not session.get('unit', '').startswith('\u4e8b\u6545\u961f-') %}
+{% if session.get('role') not in ('command', 'statistician', 'reviewer', 'video_officer') and not session.get('unit', '').startswith('事故队-') %}
 <a href="{{ url_for('case.case_archive') }}" class="nav-link {% if request.endpoint == 'case_archive' %}active{% endif %}"><i class="fas fa-clipboard-list"></i> 来队备案</a>
 {% endif %}
 {% if session.get('role') not in ('command', 'statistician', 'video_officer') %}
@@ -90,7 +90,7 @@
   <a href="{{ url_for('stats.command_stats') }}" class="nav-link {% if request.endpoint == 'command_stats' %}active{% endif %}"><i class="fas fa-chart-bar"></i> 指挥中心统计</a>
   {% endif %}
 {% endif %}
-{% if session.get('role') in ('officer', 'reviewer', 'admin', 'statistician') and not session.get('unit', '').startswith('\u4e8b\u6545\u961f-') %}
+{% if session.get('role') in ('officer', 'reviewer', 'admin', 'statistician') and not session.get('unit', '').startswith('事故队-') %}
 <a href="{{ url_for('stats.stats') }}" class="nav-link {% if request.endpoint == 'stats.stats' %}active{% endif %}"><i class="fas fa-chart-pie"></i> 案件统计</a>
 {% endif %}
   {% if session.get('role') in ('officer', 'admin') and not session.get('unit', '').startswith('事故队-') %}
@@ -104,15 +104,16 @@
 <a href="{{ url_for('reconcile.reconcile_index') }}" class="nav-link {% if request.endpoint == 'reconcile.reconcile_index' %}active{% endif %}"><i class="fas fa-scale-balanced"></i> 警情对账</a>
 {% endif %}
 
-{% if session.get('role') in ('reviewer', 'admin') %}
+{% if session.get('role') in ('reviewer', 'admin', '事故队审核') %}
 <a href="{{ url_for('case.modification_requests') }}" class="nav-link {% if request.endpoint == 'modification_requests' %}active{% endif %}">📋 修改审批
   {% if pending_request_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ pending_request_count }}</span>{% endif %}
 </a>
 {% endif %}
-{% if session.get('role') in ('dispatcher', 'admin') %}
+{% if session.get('role') in ('dispatcher', 'admin', '事故队审核') %}
 <a href="{{ url_for('case.case_reviews') }}" class="nav-link {% if request.endpoint == 'case_reviews' %}active{% endif %}"><i class="fas fa-clipboard-check"></i> 定责/结案审核
   {% if case_review_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ case_review_pending_count }}</span>{% endif %}
 </a>
+<a href="{{ url_for('reconcile.case_review') }}" class="nav-link {% if request.endpoint == 'reconcile.case_review' %}active{% endif %}"><i class="fas fa-balance-scale"></i> 案件对账</a>
 <a href="{{ url_for('case.file_transfer') }}" class="nav-link {% if request.endpoint == 'file_transfer' %}active{% endif %}"><i class="fas fa-folder-open"></i> 档案借调</a>
 {% endif %}
 {% if session.get('role') == 'admin' %}
@@ -130,6 +131,7 @@
 {% elif session.get('role') == 'dispatcher' %}({{ session.get('unit', '未知') }}调度)
 {% elif session.get('role') == 'statistician' %}(统计员)
 {% elif session.get('role') == 'video_officer' %}(视频快处)
+{% elif session.get('role') == '事故队审核' %}(事故队审核)
 {% endif %}
 </div>
 <div class="ps-3 small" style="color:#b8c7d3">版本号：{{ app_version }}</div>

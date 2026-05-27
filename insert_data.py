@@ -43,7 +43,7 @@ for i, d in enumerate(data):
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
         rid, d["inc_num"], received, accident, d["loc"],
         d["type"], d["caller"], d["desc"], "command", "pending",
-        "290室", "290室", command_user_id, created, d["weather"]
+        NULL, NULL, command_user_id, created, d["weather"]
     ))
     
     # Verify

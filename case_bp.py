@@ -466,7 +466,7 @@ def case_archive():
     """来队备案"""
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    if not require_role(('command', 'officer', 'dispatcher', 'clerk', 'video_officer', 'admin')):
+    if not require_role(('command', 'officer', 'dispatcher', 'clerk', 'video_officer', 'admin', '事故队接警')):
         return redirect(url_for('index'))
     db = get_db()
     if request.method == 'POST':
@@ -564,7 +564,7 @@ def file_transfer():
     """档案借调 - 案件材料调阅登记"""
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    if not require_role(('dispatcher', 'admin')):
+    if not require_role(('dispatcher', 'admin', '事故队审核')):
         return redirect(url_for('index'))
     
     db = get_db()
@@ -760,9 +760,51 @@ def manage_cases():
             ))
             
             case_id = cursor.lastrowid
-            conn.commit()
 
-            # 处理附件上传
+            # 保存当事人信息
+            i = 0
+            while True:
+                name = data.get(f'party_name_{i}', '').strip()
+                if not name:
+                    i += 1
+                    if i > 20:
+                        break
+                    continue
+                role = data.get(f'party_role_{i}', '当事人')
+                liability = data.get(f'party_liability_{i}', '').strip()
+                phone = data.get(f'party_phone_{i}', '').strip()
+                vid = data.get(f'party_vehicle_{i}', '').strip()
+                plate = data.get(f'party_plate_{i}', '').strip()
+                id_num = data.get(f'party_id_{i}', '').strip()
+                address = data.get(f'party_address_{i}', '').strip()
+                conn.execute('''
+                    INSERT INTO parties (case_id, party_name, party_role, liability, contact_phone, vehicle_type,
+                                         vehicle_plate, identity_number, address)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (case_id, name, role, liability, phone, vid, plate, id_num, address))
+                i += 1
+
+            # 如果case_number是临时号（含-xxx），生成正式案号
+            if '-xxx' in case_number or not case_number:
+                import datetime as _dt
+                now = _dt.datetime.now()
+                date_prefix = now.strftime('DA-%Y%m%d-')
+                # 查找当天最大序号
+                row = conn.execute("SELECT case_number FROM cases WHERE case_number LIKE ? ORDER BY id DESC LIMIT 1",
+                                   (date_prefix + '%',)).fetchone()
+                if row and row[0]:
+                    last_num = row[0].rsplit('-', 1)[-1]
+                    try:
+                        seq = int(last_num) + 1
+                    except:
+                        seq = 1
+                else:
+                    seq = 1
+                real_case_number = f'{date_prefix}{seq:03d}'
+                conn.execute("UPDATE cases SET case_number=? WHERE id=?", (real_case_number, case_id))
+                case_number = real_case_number
+
+            conn.commit()
             upload_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], str(case_id))
             os.makedirs(upload_dir, exist_ok=True)
             files = request.files.getlist('files')
@@ -1217,9 +1259,9 @@ def edit_case(case_id):
         unit = session.get('unit', '')
         if role != 'officer':
             return False
-        # 匹配"办案一组"到"办案八组"
+        # 匹配"办案一组"到"办案八组"或"事故队-三组"到"事故队-九组"
         import re
-        return bool(re.match(r'^办案[一二三四五六七八]组$', unit))
+        return bool(re.match(r'^(办案[一二三四五六七八]组|事故队-[三四五六七八九]组)$', unit))
 
     if request.method == 'POST':
         data = request.form.to_dict()
@@ -1234,7 +1276,7 @@ def edit_case(case_id):
                 (case_id,)
             ).fetchone()
             if existing:
-                flash('已有待审核申请，请等待调度审核后再操作', 'warning')
+                flash('已有待审核申请，请等待审核员审核后再操作', 'warning')
                 db.close()
                 return redirect(url_for('case.edit_case', case_id=case_id))
             # 先保存其他字段变化（不更新 case_status）
@@ -1269,7 +1311,7 @@ def edit_case(case_id):
                     VALUES (?, ?, ?, ?, 'pending')
                 ''', (case_id, session['user_id'], new_case_status, requester_note))
                 db.commit()
-                flash(f'已提交{type_label}审核申请，请等待调度核对纸质文件后审核确认', 'info')
+                flash(f'已提交{type_label}审核申请，请等待审核员核对纸质文件后审核确认', 'info')
             except Exception as e:
                 flash(f'提交审核失败：{str(e)}', 'error')
             finally:
@@ -1307,6 +1349,28 @@ def edit_case(case_id):
                     'UPDATE incidents SET case_status=?, status=? WHERE id=?',
                     (new_case_status, inc_new_status, case['incident_id'])
                 )
+            # 保存当事人信息（先删后插）
+            db.execute('DELETE FROM parties WHERE case_id=?', (case_id,))
+            i = 0
+            while True:
+                name = data.get(f'party_name_{i}', '').strip()
+                if not name:
+                    i += 1
+                    if i > 20:
+                        break
+                    continue
+                party_role = data.get(f'party_role_{i}', '当事人')
+                phone = data.get(f'party_phone_{i}', '').strip()
+                vid = data.get(f'party_vehicle_{i}', '').strip()
+                plate = data.get(f'party_plate_{i}', '').strip()
+                id_num = data.get(f'party_id_{i}', '').strip()
+                address = data.get(f'party_address_{i}', '').strip()
+                db.execute('''
+                    INSERT INTO parties (case_id, party_name, party_role, contact_phone, vehicle_type,
+                                         vehicle_plate, identity_number, address)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (case_id, name, party_role, phone, vid, plate, id_num, address))
+                i += 1
             db.commit()
             flash('案件信息更新成功！', 'success')
         except Exception as e:
@@ -1335,7 +1399,10 @@ def edit_case(case_id):
     ).fetchone()
     
 
-    return render_template('case_edit.html', case=case, evidence=evidence,
+    # 获取当事人列表
+    parties = db.execute("SELECT * FROM parties WHERE case_id=? ORDER BY id ASC", (case_id,)).fetchall()
+    
+    return render_template('case_edit.html', case=case, evidence=evidence, parties=parties,
                            pending_review=pending_review,
                            is_case_group_officer=is_case_group_officer())
 
@@ -1346,7 +1413,7 @@ def case_reviews():
     """调度员查看结案/定责审核申请列表"""
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    if not require_role(('dispatcher', 'admin')):
+    if not require_role(('dispatcher', 'admin', '事故队审核')):
         return redirect(url_for('index'))
 
     status_filter = request.args.get('status', 'pending')
@@ -1387,7 +1454,7 @@ def approve_case_review(review_id):
     """调度员审核通过——核对纸质文件后确认结案/定责"""
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    if not require_role(('dispatcher', 'admin')):
+    if not require_role(('dispatcher', 'admin', '事故队审核')):
         return redirect(url_for('index'))
 
     reviewer_comment = request.form.get('reviewer_comment', '').strip()
@@ -1447,7 +1514,7 @@ def reject_case_review(review_id):
     """调度员驳回审核申请"""
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    if not require_role(('dispatcher', 'admin')):
+    if not require_role(('dispatcher', 'admin', '事故队审核')):
         return redirect(url_for('index'))
 
     reviewer_comment = request.form.get('reviewer_comment', '').strip()
@@ -1826,16 +1893,18 @@ def manage_parties(case_id):
         # 添加当事人
         try:
             db.execute('''
-                INSERT INTO parties (case_id, party_name, party_role, identity_type,
-                                   identity_number, contact_phone, address)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO parties (case_id, party_name, party_role, liability, identity_type,
+                                   identity_number, contact_phone, vehicle_plate, address)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 case_id,
                 data.get('party_name'),
                 data.get('party_role'),
+                data.get('liability'),
                 data.get('identity_type'),
                 data.get('identity_number'),
                 data.get('contact_phone'),
+                data.get('vehicle_plate'),
                 data.get('address')
             ))
             db.commit()
