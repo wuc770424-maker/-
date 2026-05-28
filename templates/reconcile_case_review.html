@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}案件对账 - 事故队案件建档审核{% endblock %}
+{% block title %}案件对账 - 事故队办案组建档统计{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4>
     📋 案件对账
-    <small class="text-muted fs-6">事故队办案组案件建档/定责/结案情况</small>
+    <small class="text-muted fs-6">事故队办案组建档/定责/结案统计</small>
   </h4>
   <a href="{{ url_for('index') }}" class="btn btn-secondary btn-sm">← 返回首页</a>
 </div>
@@ -13,206 +13,166 @@
   <div class="card-body py-2">
     <p class="mb-0 text-muted small">
       <i class="bi bi-info-circle"></i>
-      显示所有指挥室派发给事故队各办案组的案件及事故队接警直录案件。
-      可查看每个案件的负责人、是否已建档、定责/结案状态。
+      指挥室派发给事故队各办案组的警情统计。推送超过 <strong>3 天</strong> 仍未建档的会显示 ⚠️ 提醒。
     </p>
   </div>
 </div>
 
-<ul class="nav nav-tabs mb-3" id="reconTabs">
-  <li class="nav-item">
-    <a class="nav-link active" data-bs-toggle="tab" href="#byGroup">按办案组查看</a>
-  </li>
-  <li class="nav-item">
-    <a class="nav-link" data-bs-toggle="tab" href="#allCases">全部案件列表</a>
-  </li>
-  <li class="nav-item">
-    <a class="nav-link" data-bs-toggle="tab" href="#directCases">接警直录案件</a>
-  </li>
-</ul>
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+  <thead class="table-light">
+    <tr>
+      <th>办案组</th>
+      <th class="text-center">推送数量</th>
+      <th class="text-center">已建档</th>
+      <th class="text-center">未建档</th>
+      <th class="text-center">已定责</th>
+      <th class="text-center">已结案</th>
+      <th class="text-center">超期提醒</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for s in summary %}
+    <tr>
+      <td><strong>{{ s['unit_name'] }}</strong></td>
+      <td class="text-center">{{ s['total_dispatched'] }}</td>
+      <td class="text-center"><span class="badge bg-success">{{ s['filed_count'] }}</span></td>
+      <td class="text-center">
+        {% if s['unfiled_count'] > 0 %}
+        <span class="badge bg-warning text-dark">{{ s['unfiled_count'] }}</span>
+        {% else %}<span class="text-muted">0</span>{% endif %}
+      </td>
+      <td class="text-center">{{ s['assigned_count'] }}</td>
+      <td class="text-center">{{ s['closed_count'] }}</td>
+      <td class="text-center">
+        {% if s['overdue_count'] > 0 %}
+        <span class="badge bg-danger">⚠️ {{ s['overdue_count'] }} 件超3天未建档</span>
+        {% else %}<span class="text-muted">-</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot class="table-secondary fw-bold">
+    <tr>
+      <td>合计</td>
+      <td class="text-center">{{ grand_total }}</td>
+      <td class="text-center"><span class="badge bg-success">{{ grand_filed }}</span></td>
+      <td class="text-center">
+        {% if grand_unfiled > 0 %}
+        <span class="badge bg-warning text-dark">{{ grand_unfiled }}</span>
+        {% else %}<span class="text-muted">0</span>{% endif %}
+      </td>
+      <td class="text-center">{{ grand_assigned }}</td>
+      <td class="text-center">{{ grand_closed }}</td>
+      <td class="text-center">
+        {% if grand_overdue > 0 %}
+        <span class="badge bg-danger">⚠️ {{ grand_overdue }} 件超3天未建档</span>
+        {% else %}<span class="text-muted">-</span>{% endif %}
+      </td>
+    </tr>
+  </tfoot>
+</table>
+</div>
 
-<div class="tab-content">
-  <div class="tab-pane fade show active" id="byGroup">
-    {% for group in group_list %}
-    {% set group_incidents = rows | selectattr("assigned_unit", "equalto", group) | list %}
-    {% if group_incidents %}
-    <div class="card mb-3">
-      <div class="card-header fw-bold">{{ group }}（{{ group_incidents | length }} 件）</div>
-      <div class="card-body p-0">
-        <table class="table table-sm table-hover mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>警情编号</th>
-              <th>推送时间</th>
-              <th>事故时间</th>
-              <th>地点</th>
-              <th>负责人</th>
-              <th>是否建档</th>
-              <th>案件编号</th>
-              <th>案件状态</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for inc in group_incidents %}
-            <tr>
-              <td><a href="{{ url_for('incident.incident_detail', iid=inc['incident_id']) }}">{{ inc['incident_number'] }}</a></td>
-              <td class="text-nowrap">
-                {% set dispatch_time = inc['dispatched_at'] or inc['received_at'] %}
-                {{ dispatch_time[:16] if dispatch_time else '-' }}
-                {% if inc['overdue'] %}
-                <span class="badge bg-danger ms-1">⚠️ {{ inc['dispatch_days'] }}天未建档</span>
-                {% endif %}
-              </td>
-              <td class="text-nowrap">{{ (inc['accident_time'] or inc['received_at'])[:16] }}</td>
-              <td class="text-truncate" style="max-width:150px;">{{ inc['location'] }}</td>
-              <td>{{ inc['officer_name'] or '-' }}</td>
-              <td>
-                {% if inc['case_id'] %}
-                <span class="badge bg-success">已建档</span>
-                {% else %}
-                <span class="badge bg-danger">未建档</span>
-                {% endif %}
-              </td>
-              <td>
-                {% if inc['case_id'] %}
-                <a href="{{ url_for('case.edit_case', case_id=inc['case_id']) }}">{{ inc['case_number'] }}</a>
-                {% else %}
-                <span class="text-muted">-</span>
-                {% endif %}
-              </td>
-              <td>
-                {% if inc['case_status'] == 'closed' %}
-                <span class="badge bg-success">已结案</span>
-                {% elif inc['case_status'] == 'assigned' %}
-                <span class="badge bg-warning text-dark">已定责</span>
-                {% elif inc['case_status'] == 'under_investigation' %}
-                <span class="badge bg-info text-dark">调查中</span>
-                {% elif inc['case_status'] == 'case_created' %}
-                <span class="badge bg-secondary">已建档</span>
-                {% else %}
-                <span class="text-muted">{{ inc['case_status'] or '-' }}</span>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+<!-- 统计图表 -->
+{% set max_val = [grand_total, 1] | max %}
+<div class="card mt-4">
+  <div class="card-header fw-bold">📊 各组建档对比图</div>
+  <div class="card-body">
+    {% for s in summary %}
+    {% set pct_total = (s['total_dispatched'] / max_val * 100) | round(1) %}
+    {% set pct_filed = (s['filed_count'] / max_val * 100) | round(1) if s['filed_count'] > 0 else 0 %}
+    {% set pct_unfiled = (s['unfiled_count'] / max_val * 100) | round(1) if s['unfiled_count'] > 0 else 0 %}
+    <div class="mb-3">
+      <div class="d-flex justify-content-between small mb-1">
+        <span class="fw-bold">{{ s['unit_name'] }}</span>
+        <span class="text-muted">{{ s['filed_count'] }}/{{ s['total_dispatched'] }} 建档</span>
+      </div>
+      <div class="d-flex align-items-center" style="height:24px;background:#f0f0f0;border-radius:4px;overflow:hidden;">
+        <div style="width:{{ pct_filed }}%;height:100%;background:#198754;transition:width 0.3s;" title="已建档 {{ s['filed_count'] }}"></div>
+        <div style="width:{{ pct_unfiled }}%;height:100%;background:#ffc107;transition:width 0.3s;" title="未建档 {{ s['unfiled_count'] }}"></div>
+      </div>
+      <div class="d-flex small text-muted mt-1">
+        <span class="me-3"><span style="display:inline-block;width:10px;height:10px;background:#198754;border-radius:2px;"></span> 已建档 {{ s['filed_count'] }}</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:#ffc107;border-radius:2px;"></span> 未建档 {{ s['unfiled_count'] }}</span>
       </div>
     </div>
-    {% endif %}
     {% endfor %}
-    {% if not rows %}
-    <div class="text-center py-4 text-muted">暂无数据</div>
-    {% endif %}
   </div>
+</div>
 
-  <div class="tab-pane fade" id="allCases">
-    <div class="table-responsive">
-      <table class="table table-hover table-sm">
-        <thead class="table-light">
-          <tr>
-            <th>警情编号</th>
-            <th>派往单位</th>
-            <th>推送时间</th>
-            <th>事故时间</th>
-            <th>地点</th>
-            <th>负责人</th>
-            <th>是否建档</th>
-            <th>案件编号</th>
-            <th>案件状态</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for inc in rows %}
-          <tr>
-            <td><a href="{{ url_for('incident.incident_detail', iid=inc['incident_id']) }}">{{ inc['incident_number'] }}</a></td>
-            <td><span class="badge bg-secondary">{{ inc['assigned_unit'] }}</span></td>
-            <td class="text-nowrap">
-              {% set dispatch_time = inc['dispatched_at'] or inc['received_at'] %}
-              {{ dispatch_time[:16] if dispatch_time else '-' }}
-              {% if inc['overdue'] %}
-              <span class="badge bg-danger ms-1">⚠️ {{ inc['dispatch_days'] }}天未建档</span>
-              {% endif %}
-            </td>
-            <td class="text-nowrap">{{ (inc['accident_time'] or inc['received_at'])[:16] }}</td>
-            <td class="text-truncate" style="max-width:150px;">{{ inc['location'] }}</td>
-            <td>{{ inc['officer_name'] or '-' }}</td>
-            <td>
-              {% if inc['case_id'] %}
-              <span class="badge bg-success">已建档</span>
-              {% else %}
-              <span class="badge bg-danger">未建档</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if inc['case_id'] %}
-              <a href="{{ url_for('case.edit_case', case_id=inc['case_id']) }}">{{ inc['case_number'] }}</a>
-              {% else %}
-              <span class="text-muted">-</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if inc['case_status'] == 'closed' %}
-              <span class="badge bg-success">已结案</span>
-              {% elif inc['case_status'] == 'assigned' %}
-              <span class="badge bg-warning text-dark">已定责</span>
-              {% elif inc['case_status'] == 'under_investigation' %}
-              <span class="badge bg-info text-dark">调查中</span>
-              {% else %}
-              <span class="text-muted">{{ inc['case_status'] or '-' }}</span>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-          {% if not rows %}
-          <tr><td colspan="8" class="text-center text-muted py-4">暂无数据</td></tr>
-          {% endif %}
-        </tbody>
-      </table>
+<div class="row mt-4">
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header fw-bold">📊 整体建档率</div>
+      <div class="card-body text-center">
+        {% set filed_pct = (grand_filed / grand_total * 100) | round(1) if grand_total > 0 else 0 %}
+        {% set unfiled_pct = (grand_unfiled / grand_total * 100) | round(1) if grand_total > 0 else 0 %}
+        <div class="d-flex align-items-center justify-content-center mb-3" style="height:40px;background:#f0f0f0;border-radius:20px;overflow:hidden;max-width:400px;margin:0 auto;">
+          <div style="width:{{ filed_pct }}%;height:100%;background:#198754;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:0.9rem;min-width:fit-content;padding:0 8px;" title="已建档 {{ grand_filed }}">
+            {{ filed_pct }}%
+          </div>
+          <div style="width:{{ unfiled_pct }}%;height:100%;background:#ffc107;display:flex;align-items:center;justify-content:center;color:#000;font-weight:bold;font-size:0.9rem;min-width:fit-content;padding:0 8px;" title="未建档 {{ grand_unfiled }}">
+            {{ unfiled_pct }}%
+          </div>
+        </div>
+        <div class="d-flex justify-content-center small text-muted">
+          <span class="me-4"><span style="display:inline-block;width:12px;height:12px;background:#198754;border-radius:2px;"></span> 已建档 {{ grand_filed }} 件</span>
+          <span><span style="display:inline-block;width:12px;height:12px;background:#ffc107;border-radius:2px;"></span> 未建档 {{ grand_unfiled }} 件</span>
+        </div>
+        {% if grand_overdue > 0 %}
+        <div class="mt-2"><span class="badge bg-danger">⚠️ {{ grand_overdue }} 件超3天未建档</span></div>
+        {% endif %}
+      </div>
     </div>
   </div>
-
-  <div class="tab-pane fade" id="directCases">
-    <div class="table-responsive">
-      <table class="table table-hover table-sm">
-        <thead class="table-light">
-          <tr>
-            <th>案件编号</th>
-            <th>事故时间</th>
-            <th>地点</th>
-            <th>录入人</th>
-            <th>负责人</th>
-            <th>定责书号</th>
-            <th>案件状态</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for c in direct_cases %}
-          <tr>
-            <td><a href="{{ url_for('case.edit_case', case_id=c['case_id']) }}">{{ c['case_number'] or '(未编号)' }}</a></td>
-            <td class="text-nowrap">{{ (c['accident_time'] or '')[:16] }}</td>
-            <td class="text-truncate" style="max-width:150px;">{{ c['accident_location'] }}</td>
-            <td>{{ c['creator_name'] }}<br><small class="text-muted">{{ c['creator_unit'] }}</small></td>
-            <td>{{ c['officer_name'] or '-' }}</td>
-            <td>{{ c['settlement_number'] or '-' }}</td>
-            <td>
-              {% if c['case_status'] == 'closed' %}
-              <span class="badge bg-success">已结案</span>
-              {% elif c['case_status'] == 'assigned' %}
-              <span class="badge bg-warning text-dark">已定责</span>
-              {% elif c['case_status'] == 'under_investigation' %}
-              <span class="badge bg-info text-dark">调查中</span>
-              {% else %}
-              <span class="text-muted">{{ c['case_status'] or '-' }}</span>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-          {% if not direct_cases %}
-          <tr><td colspan="7" class="text-center text-muted py-4">暂无数据</td></tr>
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header fw-bold">📊 案件状态分布</div>
+      <div class="card-body text-center">
+        {% set total_resolved = grand_assigned + grand_closed %}
+        {% set investigating = grand_filed - total_resolved %}
+        {% set total_base = [grand_filed, 1] | max %}
+        {% set assigned_pct = (grand_assigned / total_base * 100) | round(1) %}
+        {% set closed_pct = (grand_closed / total_base * 100) | round(1) %}
+        {% set invest_pct = (investigating / total_base * 100) | round(1) if investigating > 0 else 0 %}
+        <div class="d-flex align-items-center justify-content-center mb-3" style="height:40px;background:#f0f0f0;border-radius:20px;overflow:hidden;max-width:400px;margin:0 auto;">
+          {% if assigned_pct > 0 %}
+          <div style="width:{{ assigned_pct }}%;height:100%;background:#fd7e14;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:0.9rem;min-width:fit-content;padding:0 8px;" title="已定责 {{ grand_assigned }}">{{ assigned_pct }}%</div>
           {% endif %}
-        </tbody>
-      </table>
+          {% if closed_pct > 0 %}
+          <div style="width:{{ closed_pct }}%;height:100%;background:#198754;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:0.9rem;min-width:fit-content;padding:0 8px;" title="已结案 {{ grand_closed }}">{{ closed_pct }}%</div>
+          {% endif %}
+          {% if invest_pct > 0 %}
+          <div style="width:{{ invest_pct }}%;height:100%;background:#0d6efd;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:0.9rem;min-width:fit-content;padding:0 8px;" title="调查中 {{ investigating }}">{{ invest_pct }}%</div>
+          {% endif %}
+        </div>
+        <div class="d-flex justify-content-center small text-muted">
+          <span class="me-3"><span style="display:inline-block;width:12px;height:12px;background:#fd7e14;border-radius:2px;"></span> 已定责 {{ grand_assigned }}</span>
+          <span class="me-3"><span style="display:inline-block;width:12px;height:12px;background:#198754;border-radius:2px;"></span> 已结案 {{ grand_closed }}</span>
+          <span><span style="display:inline-block;width:12px;height:12px;background:#0d6efd;border-radius:2px;"></span> 调查中 {{ investigating }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-header fw-bold">📊 事故队接警直录案件</div>
+  <div class="card-body">
+    <div class="row text-center">
+      <div class="col-4">
+        <div class="display-6">{{ direct_total['cnt'] }}</div>
+        <div class="text-muted small">总案件数</div>
+      </div>
+      <div class="col-4">
+        <div class="display-6 text-warning">{{ direct_total['assigned_count'] }}</div>
+        <div class="text-muted small">已定责</div>
+      </div>
+      <div class="col-4">
+        <div class="display-6 text-success">{{ direct_total['closed_count'] }}</div>
+        <div class="text-muted small">已结案</div>
+      </div>
     </div>
   </div>
 </div>

@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}我的派单 - 江汉区交通大队案件管理系统{% endblock %}
 {% block content %}
 <style>
@@ -143,17 +143,17 @@
     <td>{{ inc.received_at.replace('T', ' ') }}</td>
     <td>{{ inc.location }}</td>
     <td>
-      {% set type_labels = {'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'酒驾','ebike':'电动车','rear_end':'追尾事故','scrape':'刮擦事故','damage':'车辆受损','single':'单方事故','minor':'轻微事故'} %}
+      {% set type_labels = {'property_damage':'财产损失','collision':'碰撞','injury':'伤人','fatality':'死亡','multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人','hit_and_run':'逃逸','drunk_driving':'酒驾','ebike':'电动车','electric_vehicle':'电动车','rear_end':'追尾事故','scrape':'刮擦事故','damage':'车辆受损','single':'单方事故','minor':'轻微事故','other':'其他','unknown':'其他'} %}
       {{ type_labels.get(inc.incident_type, inc.incident_type) }}
     </td>
-    <td>{% if inc.reassign_detail %}{{ inc.assigned_unit or '--' }}{% elif inc.status == 'unit_assigned' %}{{ session.get('username', '--') }}{% else %}{{ (inc.dispatched_group_name.strip() if inc.dispatched_group_name else inc.dispatched_unit) or '--' }}{% endif %}{% if inc.reassign_detail %}<br><small class="text-muted" style="font-size:0.75em">🔄 {{ inc.reassign_detail }}</small>{% endif %}</td>
+    <td>{% if inc.reassign_detail %}{{ inc.assigned_unit or '--' }}{% elif inc.status == 'unit_assigned' and (is_dispatcher or session.get('role') == 'admin') %}{{ session.get('username', '--') }}{% else %}{{ (inc.dispatched_group_name.strip() if inc.dispatched_group_name else inc.dispatched_unit) or '--' }}{% endif %}{% if inc.reassign_detail %}<br><small class="text-muted" style="font-size:0.75em">🔄 {{ inc.reassign_detail }}</small>{% endif %}</td>
     {% if not is_dispatcher %}
     <td>{{ inc.dispatched_to_name or '-' }}</td>
     {% endif %}
     <td>
       {% if inc.status == 'pending' %}
         <span class="badge bg-warning text-dark">未派发</span>
-      {% elif inc.status == 'unit_assigned' %}
+      {% elif inc.status == 'unit_assigned' and (is_dispatcher or session.get('role') == 'admin') %}
         <span class="badge bg-primary">待派发</span>
       {% elif inc.status == 'dispatched' %}
         <span class="badge bg-warning text-dark">待接单</span>
@@ -171,7 +171,7 @@
     <td>
       {% if inc.status == 'pending' %}
         <a href="{{ url_for('incident.incident_detail', iid=inc.id) }}" class="btn btn-sm btn-warning">派发</a>
-      {% elif inc.status == 'unit_assigned' %}
+      {% elif inc.status == 'unit_assigned' and (is_dispatcher or session.get('role') == 'admin') %}
         <div class="dropdown d-inline">
           <button class="btn btn-sm btn-warning dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
             派发
@@ -186,16 +186,20 @@
       {% elif inc.status == 'case_created' %}
         <a href="{{ url_for('case.edit_case', case_id=inc.case_id) }}" class="btn btn-sm btn-primary">编辑</a>
       {% endif %}
-      {% if inc.status in ('dispatched', 'accepted') %}
+      {% if inc.status in ('dispatched', 'accepted') and not (is_officer and session.get('unit', '').startswith('事故队-')) %}
       <button type="button" class="btn btn-sm btn-outline-info ms-1" data-bs-toggle="modal" data-bs-target="#transferGroupModal{{ inc.id }}">🔄 流转</button>
       {% endif %}
-      {% if inc.status == 'dispatched' and is_officer %}
+      {% if inc.status == 'dispatched' and is_officer and not session.get('unit', '').startswith('事故队-') %}
       <form method="post" action="{{ url_for('incident.accept_incident', iid=inc.id) }}" class="d-inline">
         <button type="submit" class="btn btn-sm btn-success">✅ 接单</button>
       </form>
       {% endif %}
       {% if inc.status == 'accepted' and is_officer %}
       <a href="{{ url_for('incident.create_case_from_incident', iid=inc.id) }}" class="btn btn-sm btn-primary">📋 建案</a>
+      {% endif %}
+      {% if inc.status == 'dispatched' and is_officer and session.get('unit', '').startswith('事故队-') %}
+      <a href="{{ url_for('incident.create_case_from_incident', iid=inc.id) }}" class="btn btn-sm btn-primary">📋 建案</a>
+      <button type="button" class="btn btn-sm btn-outline-info ms-1" data-bs-toggle="modal" data-bs-target="#transferGroupModal{{ inc.id }}">🔄 转派</button>
       {% endif %}
       {% if inc.status in ('accepted', 'dispatched') and session.get('role') == 'admin' %}
       <a href="{{ url_for('incident.create_case_from_incident', iid=inc.id) }}" class="btn btn-sm btn-primary">📋 建案</a>

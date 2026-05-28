@@ -286,7 +286,7 @@ def closed_case_review():
     """
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    if not require_role(('dispatcher', 'officer', 'command', 'reviewer', 'admin', 'clerk', 'video_officer')):
+    if not require_role(('dispatcher', 'officer', 'command', 'reviewer', 'admin', 'clerk', 'video_officer', '事故队审核', '事故队接警')):
         return redirect(url_for('index'))
 
     role = session.get('role')
@@ -746,7 +746,7 @@ def manage_cases():
             ''', (
                 case_number,
                 datetime.datetime.fromisoformat(data['accident_time']).isoformat(),
-                data.get('accident_location'),
+                ('武汉市江汉区' + data.get('accident_location', '')),
                 data.get('case_status', 'under_investigation'),
                 data.get('case_type', 'property_damage'),
                 data.get('description'),
@@ -779,8 +779,8 @@ def manage_cases():
                 address = data.get(f'party_address_{i}', '').strip()
                 conn.execute('''
                     INSERT INTO parties (case_id, party_name, party_role, liability, contact_phone, vehicle_type,
-                                         vehicle_plate, identity_number, address)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                         vehicle_plate, identity_number, address, vehicle_status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (case_id, name, role, liability, phone, vid, plate, id_num, address))
                 i += 1
 
@@ -1290,7 +1290,7 @@ def edit_case(case_id):
                     WHERE id=?
                 ''', (
                     datetime.datetime.fromisoformat(data['accident_time']).isoformat(),
-                    data.get('accident_location'),
+                    ('武汉市江汉区' + data.get('accident_location', '')),
                     data.get('weather', ''),
                     data.get('case_type', 'collision'),
                     data.get('description'),
@@ -1330,7 +1330,7 @@ def edit_case(case_id):
                 WHERE id=?
             ''', (
                 datetime.datetime.fromisoformat(data['accident_time']).isoformat(),
-                data.get('accident_location'),
+                ('武汉市江汉区' + data.get('accident_location', '')),
                 new_case_status,
                 data.get('case_type', 'collision'),
                 data.get('description'),
@@ -1367,8 +1367,8 @@ def edit_case(case_id):
                 address = data.get(f'party_address_{i}', '').strip()
                 db.execute('''
                     INSERT INTO parties (case_id, party_name, party_role, contact_phone, vehicle_type,
-                                         vehicle_plate, identity_number, address)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                         vehicle_plate, identity_number, address, vehicle_status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (case_id, name, party_role, phone, vid, plate, id_num, address))
                 i += 1
             db.commit()
@@ -1724,7 +1724,7 @@ def modification_requests():
     """审批页面：列出修改申请（支持状态筛选）"""
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    if not require_role(('reviewer', 'admin', 'command', 'dispatcher')):
+    if not require_role(('reviewer', 'admin', 'command', 'dispatcher', '事故队审核')):
         return redirect(url_for('index'))
 
     # 支持状态筛选：pending / approved / rejected / all
@@ -1785,7 +1785,7 @@ def approve_modification(req_id):
     """批准修改申请：按申请的字段更新案件"""
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    if not require_role(('reviewer', 'admin', 'command', 'dispatcher')):
+    if not require_role(('reviewer', 'admin', 'command', 'dispatcher', '事故队审核')):
         return redirect(url_for('index'))
 
     reviewer_note = request.form.get('reviewer_note', '').strip()
@@ -1838,7 +1838,7 @@ def reject_modification(req_id):
     """驳回修改申请"""
     if not session.get('logged_in'):
         return redirect(url_for('login'))
-    if not require_role(('reviewer', 'admin', 'command', 'dispatcher')):
+    if not require_role(('reviewer', 'admin', 'command', 'dispatcher', '事故队审核')):
         return redirect(url_for('index'))
 
     reviewer_note = request.form.get('reviewer_note', '').strip()

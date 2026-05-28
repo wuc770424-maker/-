@@ -43,28 +43,24 @@ def gen_archive_no(received_at):
 
 
 def gen_case_number(received_at, archive_no=None):
-    """生成案号：DA-YYYYMMDD-HHMM-NNN，已归档的直接用档案号"""
+    """生成案号：DA-YYYYMMDD-SEQ，按事故日期+当天流水号"""
     if archive_no:
         return archive_no
     try:
         accident_date = received_at[:10].replace('-', '') if received_at else datetime.datetime.now().strftime('%Y%m%d')
-        accident_time = received_at[11:16].replace(':', '') if received_at and len(received_at) >= 16 else datetime.datetime.now().strftime('%H%M')
     except (TypeError, AttributeError, IndexError):
-        now = datetime.datetime.now()
-        accident_date = now.strftime('%Y%m%d')
-        accident_time = now.strftime('%H%M')
-    prefix = f'DA-{accident_date}-{accident_time}-'
+        accident_date = datetime.datetime.now().strftime('%Y%m%d')
+    prefix = 'DA-' + accident_date + '-'
     db = get_db()
     last = db.execute(
         'SELECT case_number FROM cases WHERE case_number LIKE ? ORDER BY case_number DESC LIMIT 1',
         (prefix + '%',)
     ).fetchone()
     if last and last['case_number']:
-        seq = int(last['case_number'].split('-')[-1]) + 1
+        seq = int(last['case_number'].rsplit('-', 1)[-1]) + 1
     else:
         seq = 1
-    return f'DA-{accident_date}-{accident_time}-{seq:03d}'
-
+    return 'DA-' + accident_date + '-' + f'{seq:03d}'
 
 @bp.route('/incidents')
 def incident_list():
@@ -1365,6 +1361,8 @@ def create_case_from_incident(iid):
                 officer_row = db.execute('SELECT username FROM users WHERE id=?', (inc['dispatched_to'],)).fetchone()
                 if officer_row:
                     officer_name = officer_row['username']
+            if not officer_name:
+                officer_name = session.get('username', '')
 
             cursor = db.execute('''
                 INSERT INTO cases
@@ -1375,7 +1373,7 @@ def create_case_from_incident(iid):
             ''', (
                 case_number,
                 data.get('accident_time'),
-                data.get('accident_location'),
+                ('武汉市江汉区' + data.get('accident_location', '')),
                 data.get('case_status', 'under_investigation'),
                 data.get('case_type', 'collision'),
                 data.get('description'),
@@ -1388,23 +1386,30 @@ def create_case_from_incident(iid):
                 session['user_id'],
             ))
             case_id = cursor.lastrowid
-            # 保存当事人信息
-            party_name = data.get('party_name', '').strip()
-            if party_name:
+            # # 保存当事人信息（支持多方）
+            i = 0
+            while True:
+                name = data.get(f'party_name_{i}', '').strip()
+                if not name:
+                    i += 1
+                    if i > 20:
+                        break
+                    continue
+                role = data.get(f'party_role_{i}', '当事人')
+                liability = data.get(f'party_liability_{i}', '').strip()
+                phone = data.get(f'party_phone_{i}', '').strip()
+                vid = data.get(f'party_vehicle_{i}', '').strip()
+                plate = data.get(f'party_plate_{i}', '').strip()
+                id_num = data.get(f'party_id_{i}', '').strip()
+                address = data.get(f'party_address_{i}', '').strip()
+                vs = data.get(f'party_vehicle_status_{i}', '').strip()
                 db.execute('''
                     INSERT INTO parties
-                        (case_id, party_name, party_role, identity_type,
-                         identity_number, contact_phone, address)
-                    VALUES (?,?,?,?,?,?,?)
-                ''', (
-                    case_id,
-                    party_name,
-                    data.get('party_role', '乙方'),
-                    data.get('identity_type', 'id_card'),
-                    data.get('identity_number', ''),
-                    data.get('party_phone', ''),
-                    data.get('party_address', ''),
-                ))
+                        (case_id, party_name, party_role, liability, contact_phone, vehicle_type,
+                         vehicle_plate, identity_number, address, vehicle_status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (case_id, name, role, liability, phone, vid, plate, id_num, address, vs))
+                i += 1
             # 更新接警单状态为已建案
             db.execute('''
                 UPDATE incidents SET status='case_created', case_id=?

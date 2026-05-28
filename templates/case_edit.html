@@ -131,7 +131,10 @@
 </div>
 <div class="col-lg-6 col-md-12">
 <label class="form-label">事故地点</label>
-<input type="text" name="accident_location" class="form-control" value="{{ case['accident_location'] }}">
+<div class="input-group">
+  <span class="input-group-text">武汉市江汉区</span>
+  <input type="text" name="accident_location" class="form-control" value="{{ case['accident_location'].replace('武汉市江汉区', '') if case['accident_location'] else '' }}" placeholder="道路名称">
+</div>
 </div>
 <div class="col-lg-6 col-md-12">
 <label class="form-label">天气情况</label>
@@ -159,16 +162,7 @@
   <input type="hidden" name="case_status" value="under_investigation">
   <div class="input-group">
     <input type="text" class="form-control" value="调查中" readonly style="background:#f8f9fa;">
-    <button type="button" class="btn btn-outline-warning"
-      {% if pending_review %}disabled title="已有待审核申请"{% endif %}
-      data-bs-toggle="modal" data-bs-target="#submitReviewModal">
-      {% if pending_review %}⏳ 审核中{% else %}📤 申请定责/结案{% endif %}
-    </button>
-  </div>
-  <div class="form-text text-warning">
-    <i class="bi bi-info-circle"></i>
-    定责/结案需提交审核员审核，核对纸质文件后方可生效
-  </div>
+</div>
 {% elif is_case_group_officer and case['case_status'] in ('assigned', 'closed') %}
   <!-- 办案组：已定责/已结案后只读显示 -->
   <input type="hidden" name="case_status" value="{{ case['case_status'] }}">
@@ -207,22 +201,8 @@
 <label class="form-label">办案人员</label>
 <input type="text" name="officer_name" class="form-control" value="{{ case['officer_name'] or '' }}">
 </div>
-<div class="col-lg-6 col-md-12">
-<label class="form-label">涉事车辆牌照</label>
-<input type="text" name="vehicle_plates" class="form-control" value="{{ case['vehicle_plates'] or '' }}" placeholder="多个车牌用逗号分隔">
-</div>
-<div class="col-lg-6 col-md-12">
-<label class="form-label">双方联系方式</label>
-<input type="text" name="contact_info" class="form-control" value="{{ case['contact_info'] or '' }}" placeholder="当事人联系电话">
-</div>
-<div class="col-lg-6 col-md-12">
-<label class="form-label">车辆状态</label>
-<select name="vehicle_impounded" class="form-select">
-<option value="no" {% if case['vehicle_impounded']=='no' or not case['vehicle_impounded'] %}selected{% endif %}>未扣留</option>
-<option value="impounded" {% if case['vehicle_impounded']=='impounded' %}selected{% endif %}>已扣留</option>
-<option value="released" {% if case['vehicle_impounded']=='released' %}selected{% endif %}>已放行</option>
-</select>
-</div>
+
+
 
 <div class="col-12">
 <label class="form-label">案情描述</label>
@@ -279,6 +259,13 @@
         <input type="text" name="party_plate_{{ loop.index0 }}" class="form-control form-control-sm" placeholder="车牌号" value="{{ p["vehicle_plate"] or "" }}">
       </div>
       <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+        <select name="party_vehicle_status_{{ loop.index0 }}" class="form-select form-select-sm">
+          <option value="">车辆状态</option>
+          <option value="已扣押" {% if p["vehicle_status"]=="已扣押" %}selected{% endif %}>已扣押</option>
+          <option value="未扣押" {% if p["vehicle_status"]=="未扣押" %}selected{% endif %}>未扣押</option>
+        </select>
+      </div>
+      <div class="col-xl-2 col-lg-3 col-md-4 col-6">
         <input type="text" name="party_id_{{ loop.index0 }}" class="form-control form-control-sm" placeholder="身份证号" value="{{ p["identity_number"] or "" }}">
       </div>
       <div class="col-xl-2 col-lg-3 col-md-4 col-6">
@@ -301,6 +288,16 @@
       </select>
     </div>
     <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_liability_0" class="form-select form-select-sm">
+        <option value="">事故责任</option>
+        <option value="全责">全责</option>
+        <option value="主责">主责</option>
+        <option value="同责">同责</option>
+        <option value="次责">次责</option>
+        <option value="无责">无责</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
       <input type="text" name="party_name_0" class="form-control form-control-sm" placeholder="姓名">
     </div>
     <div class="col-xl-2 col-lg-3 col-md-4 col-6">
@@ -320,6 +317,16 @@
         <option value="公交车">公交车</option>
         <option value="货车">货车</option>
         <option value="其他">其他</option>
+      </select>
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <input type="text" name="party_plate_0" class="form-control form-control-sm" placeholder="车牌号">
+    </div>
+    <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+      <select name="party_vehicle_status_0" class="form-select form-select-sm">
+        <option value="">车辆状态</option>
+        <option value="已扣押">已扣押</option>
+        <option value="未扣押">未扣押</option>
       </select>
     </div>
     <div class="col-xl-2 col-lg-3 col-md-4 col-6">
@@ -397,7 +404,6 @@ function removePartyRow(btn) {
 <div class="col-12 mt-4">
 <button type="submit" class="btn btn-primary">💾 保存修改</button>
 {% if case['case_status'] != 'closed' and not pending_review %}
-<button type="button" class="btn btn-warning ms-2" data-bs-toggle="modal" data-bs-target="#submitReviewModal">📤 提交结案审核</button>
 {% endif %}
 {% if session.get("role") in ("dispatcher", "admin") and case["case_status"] != "closed" %}
 <button type="button" class="btn btn-success ms-2" onclick="showEditQuickClose({{ case["id"] }}, '{{ case["case_number"] }}')">✅ 结案</button>
@@ -548,94 +554,5 @@ function showEditQuickClose(caseId, caseNumber) {
 }
 </script>
 
-<!-- 办案组提交定责/结案审核弹窗 -->
-{% if not pending_review %}
-<div class="modal fade" id="submitReviewModal" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header bg-warning bg-opacity-25">
-        <h5 class="modal-title">📤 申请定责 / 结案</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <form method="POST">
-      <div class="modal-body">
-        <p class="text-muted small mb-3">
-          提交后，<strong>审核员</strong>将核对纸质文件后进行审核确认，审核通过后案件状态才会变更。
-        </p>
 
-        <!-- 先保存其他字段（隐藏表单字段同步当前页面值） -->
-        <input type="hidden" name="accident_time" id="review_accident_time">
-        <input type="hidden" name="accident_location" id="review_accident_location">
-        <input type="hidden" name="case_type" id="review_case_type">
-        <input type="hidden" name="description" id="review_description">
-        <input type="hidden" name="settlement_number" id="review_settlement_number">
-        <input type="hidden" name="officer_name" id="review_officer_name">
-        <input type="hidden" name="vehicle_plates" id="review_vehicle_plates">
-        <input type="hidden" name="contact_info" id="review_contact_info">
-        <input type="hidden" name="vehicle_impounded" id="review_vehicle_impounded">
-        <input type="hidden" name="weather" id="review_weather">
-
-        <div class="mb-3">
-          <label class="form-label fw-bold">申请变更为 <span class="text-danger">*</span></label>
-          <select name="case_status" class="form-select" id="review_target_status" required>
-            <option value="">请选择...</option>
-            <option value="assigned">已定责</option>
-            <option value="closed">已结案</option>
-          </select>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">申请备注（说明情况，便于调度核对）</label>
-          <textarea name="requester_note" class="form-control" rows="3"
-            placeholder="如：定责书编号、相关证据已收集完毕等..."></textarea>
-        </div>
-        <div class="form-check mb-3 border rounded p-3 bg-light">
-          <input class="form-check-input" type="checkbox" id="review_papers_ready" style="width:20px;height:20px;">
-          <label class="form-check-label fw-bold ms-2" for="review_papers_ready" style="font-size:16px;cursor:pointer;">
-            ✅ 确认纸质资料已完整、已准备好，可以提交审核
-          </label>
-          <div class="text-muted small mt-2 ms-1">请确保定责书、证据材料等纸质文件已齐全再提交</div>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-        <button type="submit" class="btn btn-warning" id="submitReviewBtn" disabled>提交审核申请</button>
-      </div>
-      </form>
-    </div>
-  </div>
-</div>
-{% endif %}
-
-{% block scripts %}
-<script>
-// 审核申请弹窗：选择目标状态后才激活提交按钮
-(function(){
-  var sel = document.getElementById('review_target_status');
-  var chk = document.getElementById('review_papers_ready');
-  var btn = document.getElementById('submitReviewBtn');
-  function updateBtn() {
-    if(btn) btn.disabled = !(sel && sel.value && chk && chk.checked);
-  }
-  if(sel) sel.addEventListener('change', updateBtn);
-  if(chk) chk.addEventListener('change', updateBtn);
-  // 弹窗打开时重置复选框并计算按钮状态
-
-  // 弹窗打开时同步主表单字段值到隐藏字段
-  var modal = document.getElementById('submitReviewModal');
-  if(modal){
-    modal.addEventListener('show.bs.modal', function(){
-      if(chk) { chk.checked = false; }
-      updateBtn();
-      var fields = ['accident_time','accident_location','case_type','description',
-                    'settlement_number','officer_name','vehicle_plates','contact_info','vehicle_impounded','weather'];
-      fields.forEach(function(f){
-        var src = document.querySelector('form:not(.evidence-form) [name="'+f+'"]');
-        var dst = document.getElementById('review_'+f);
-        if(src && dst) dst.value = src.value;
-      });
-    });
-  }
-})();
-</script>
-{% endblock %}
 {% endblock %}

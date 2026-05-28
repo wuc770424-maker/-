@@ -51,8 +51,11 @@
         </div>
         <div class="col-lg-8 col-md-12 col-12">
           <label class="form-label fw-bold">事故地点 <span class="text-danger">*</span></label>
-          <input type="text" name="accident_location" class="form-control"
-                 value="{{ inc.location }}" required>
+          <div class="input-group">
+            <span class="input-group-text">武汉市江汉区</span>
+            <input type="text" name="accident_location" class="form-control"
+                   value="{{ inc.location.replace('武汉市江汉区', '') if inc.location else '' }}" placeholder="道路名称" required>
+          </div>
         </div>
         <div class="col-lg-4 col-md-12 col-12">
           <label class="form-label fw-bold">案件状态</label>
@@ -62,17 +65,7 @@
             <option value="closed">已结案</option>
           </select>
         </div>
-        <div class="col-lg-6 col-md-12 col-12">
-          <label class="form-label fw-bold">涉事车辆牌照</label>
-          <input type="text" name="vehicle_plates" class="form-control"
-                 placeholder="多个牌照用逗号分隔，如：鄂A12345,鄂B67890">
-        </div>
-        <div class="col-lg-6 col-md-12 col-12">
-          <label class="form-label fw-bold">联系方式</label>
-          <input type="text" name="contact_info" class="form-control"
-                 value="{{ inc.caller_info or '' }}"
-                 placeholder="当事人联系方式">
-        </div>
+
         <div class="col-lg-4 col-md-12 col-12">
           <label class="form-label fw-bold">办案人员</label>
           <select name="officer_name" class="form-select">
@@ -82,13 +75,7 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-lg-4 col-md-12 col-12">
-          <label class="form-label fw-bold">扣押车辆</label>
-          <select name="vehicle_impounded" class="form-select">
-            <option value="no">否</option>
-            <option value="yes">是</option>
-          </select>
-        </div>
+
         <div class="col-lg-4 col-md-12 col-12">
           <label class="form-label fw-bold">定责书号</label>
           <input type="text" name="settlement_number" class="form-control">
@@ -114,42 +101,150 @@
 
       <!-- 当事人信息 -->
       <hr class="my-4">
-      <h5 class="mb-3">👤 当事人信息</h5>
-      <div class="row g-3">
-        <div class="col-lg-3 col-md-6 col-12">
-          <label class="form-label">姓名</label>
-          <input type="text" name="party_name" class="form-control" placeholder="当事人姓名">
-        </div>
-        <div class="col-lg-3 col-md-6 col-12">
-          <label class="form-label">角色</label>
-          <select name="party_role" class="form-select">
-            <option value="甲方">甲方</option>
-            <option value="乙方" selected>乙方</option>
-            <option value="丙方">丙方</option>
-            <option value="证人">证人</option>
-          </select>
-        </div>
-        <div class="col-lg-3 col-md-6 col-12">
-          <label class="form-label">联系电话</label>
-          <input type="text" name="party_phone" class="form-control" placeholder="手机号码">
-        </div>
-        <div class="col-lg-3 col-md-6 col-12">
-          <label class="form-label">证件类型</label>
-          <select name="identity_type" class="form-select">
-            <option value="id_card">身份证</option>
-            <option value="passport">护照</option>
-            <option value="driving_license">驾驶证</option>
-          </select>
-        </div>
-        <div class="col-lg-4 col-md-12 col-12">
-          <label class="form-label">证件号码</label>
-          <input type="text" name="identity_number" class="form-control" placeholder="身份证号/护照号">
-        </div>
-        <div class="col-lg-8 col-md-12 col-12">
-          <label class="form-label">地址</label>
-          <input type="text" name="party_address" class="form-control" placeholder="当事人住址">
+      <h5 class="mt-3">👥 事故当事人信息</h5>
+      <p class="text-muted small">可录入多方当事人（甲方/乙方/丙方），点击「➕」添加更多行</p>
+      <div id="parties-container">
+        <div class="row g-2 mb-2 party-row">
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+            <select name="party_role_0" class="form-select form-select-sm">
+              <option value="甲方">甲方</option>
+              <option value="乙方">乙方</option>
+              <option value="丙方">丙方</option>
+              <option value="丁方">丁方</option>
+            </select>
+          </div>
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+            <select name="party_liability_0" class="form-select form-select-sm">
+              <option value="">事故责任</option>
+              <option value="全责">全责</option>
+              <option value="主责">主责</option>
+              <option value="同责">同责</option>
+              <option value="次责">次责</option>
+              <option value="无责">无责</option>
+            </select>
+          </div>
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+            <input type="text" name="party_name_0" class="form-control form-control-sm" placeholder="姓名">
+          </div>
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+            <input type="text" name="party_phone_0" class="form-control form-control-sm" placeholder="电话">
+          </div>
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+            <select name="party_vehicle_0" class="form-select form-select-sm">
+              <option value="">交通方式</option>
+              <option value="步行">步行</option>
+              <option value="电动自行车">电动自行车</option>
+              <option value="自行车">自行车</option>
+              <option value="摩托车">摩托车</option>
+              <option value="电动摩托车">电动摩托车</option>
+              <option value="小型汽车">小型汽车</option>
+              <option value="大型汽车">大型汽车</option>
+              <option value="出租车">出租车</option>
+              <option value="公交车">公交车</option>
+              <option value="货车">货车</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+            <input type="text" name="party_plate_0" class="form-control form-control-sm" placeholder="车牌号">
+          </div>
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+            <select name="party_vehicle_status_0" class="form-select form-select-sm">
+              <option value="">车辆状态</option>
+              <option value="已扣押">已扣押</option>
+              <option value="未扣押">未扣押</option>
+            </select>
+          </div>
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+            <input type="text" name="party_id_0" class="form-control form-control-sm" placeholder="身份证号">
+          </div>
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6">
+            <input type="text" name="party_address_0" class="form-control form-control-sm" placeholder="地址">
+          </div>
+          <div class="col-auto d-flex align-items-center">
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removePartyRow(this)">✕</button>
+          </div>
         </div>
       </div>
+      <button type="button" class="btn btn-sm btn-outline-primary mb-3" onclick="addPartyRow()">➕ 添加当事人</button>
+
+      <script>
+      let partyCount = 1;
+      function addPartyRow() {
+        const container = document.getElementById('parties-container');
+        const row = document.createElement('div');
+        row.className = 'row g-2 mb-2 party-row';
+        row.innerHTML = ' \
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6"> \
+            <select name="party_role_' + partyCount + '" class="form-select form-control-sm"> \
+              <option value="甲方">甲方</option> \
+              <option value="乙方">乙方</option> \
+              <option value="丙方">丙方</option> \
+              <option value="丁方">丁方</option> \
+            </select> \
+          </div> \
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6"> \
+            <select name="party_liability_' + partyCount + '" class="form-select form-select-sm"> \
+              <option value="">事故责任</option> \
+              <option value="全责">全责</option> \
+              <option value="主责">主责</option> \
+              <option value="同责">同责</option> \
+              <option value="次责">次责</option> \
+              <option value="无责">无责</option> \
+            </select> \
+          </div> \
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6"> \
+            <input type="text" name="party_name_' + partyCount + '" class="form-control form-control-sm" placeholder="姓名"> \
+          </div> \
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6"> \
+            <input type="text" name="party_phone_' + partyCount + '" class="form-control form-control-sm" placeholder="电话"> \
+          </div> \
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6"> \
+            <select name="party_vehicle_' + partyCount + '" class="form-select form-select-sm"> \
+              <option value="">交通方式</option> \
+              <option value="步行">步行</option> \
+              <option value="电动自行车">电动自行车</option> \
+              <option value="自行车">自行车</option> \
+              <option value="摩托车">摩托车</option> \
+              <option value="电动摩托车">电动摩托车</option> \
+              <option value="小型汽车">小型汽车</option> \
+              <option value="大型汽车">大型汽车</option> \
+              <option value="出租车">出租车</option> \
+              <option value="公交车">公交车</option> \
+              <option value="货车">货车</option> \
+              <option value="其他">其他</option> \
+            </select> \
+          </div> \
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6"> \
+            <input type="text" name="party_plate_' + partyCount + '" class="form-control form-control-sm" placeholder="车牌号"> \
+          </div> \
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6"> \
+            <select name="party_vehicle_status_' + partyCount + '" class="form-select form-select-sm"> \
+              <option value="">车辆状态</option> \
+              <option value="已扣押">已扣押</option> \
+              <option value="未扣押">未扣押</option> \
+            </select> \
+          </div> \
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6"> \
+            <input type="text" name="party_id_' + partyCount + '" class="form-control form-control-sm" placeholder="身份证号"> \
+          </div> \
+          <div class="col-xl-2 col-lg-3 col-md-4 col-6"> \
+            <input type="text" name="party_address_' + partyCount + '" class="form-control form-control-sm" placeholder="地址"> \
+          </div> \
+          <div class="col-auto d-flex align-items-center"> \
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removePartyRow(this)">✕</button> \
+          </div> \
+        ';
+        container.appendChild(row);
+        partyCount++;
+      }
+      function removePartyRow(btn) {
+        const rows = document.querySelectorAll('.party-row');
+        if (rows.length > 1) {
+          btn.closest('.party-row').remove();
+        }
+      }
+      </script>
 
       <div class="col-12 mt-4">
         <label class="form-label fw-bold">案情描述</label>

@@ -96,80 +96,65 @@ def case_review():
         return redirect(url_for('index'))
 
     db = get_db()
+    now_dt = datetime.now()
     
-    rows = db.execute("""
+    # 汇总统计：按赟责单位分组，统计推送数、建档数、未建档数、超期数
+    stats = db.execute("""
         SELECT 
-            i.id as incident_id,
-            i.incident_number,
-            i.received_at,
-            i.dispatched_at,
-            i.accident_time,
-            i.location,
-            i.assigned_unit,
-            i.dispatched_unit,
-            i.status as inc_status,
-            i.case_status as inc_case_status,
-            c.id as case_id,
-            c.case_number,
-            c.case_status as case_status,
-            c.officer_name,
-            c.settlement_number,
-            u.username as creator_name
+            COALESCE(i.assigned_unit, '事故队') as unit_name,
+            COUNT(*) as total_dispatched,
+            SUM(CASE WHEN c.id IS NOT NULL THEN 1 ELSE 0 END) as filed_count,
+            SUM(CASE WHEN c.id IS NULL THEN 1 ELSE 0 END) as unfiled_count,
+            SUM(CASE 
+                WHEN c.id IS NULL 
+                     AND i.dispatched_at IS NOT NULL 
+                     AND datetime(i.dispatched_at) <= datetime('now', '-3 days')
+                THEN 1 ELSE 0 END) as overdue_count,
+            SUM(CASE WHEN c.case_status = 'closed' THEN 1 ELSE 0 END) as closed_count,
+            SUM(CASE WHEN c.case_status = 'assigned' THEN 1 ELSE 0 END) as assigned_count
         FROM incidents i
         LEFT JOIN cases c ON c.incident_id = i.id
-        LEFT JOIN users u ON c.created_by = u.id
-        WHERE (i.assigned_unit LIKE '事故队-%' AND i.assigned_unit != '事故队')
-           OR (i.source = 'command' AND i.assigned_unit = '事故队')
-        ORDER BY i.received_at DESC
+        WHERE i.assigned_unit LIKE '事故队-%' AND i.assigned_unit != '事故队'
+        GROUP BY i.assigned_unit
+        ORDER BY i.assigned_unit
     """).fetchall()
     
-    # 转为 dict 以便添加计算字段
-    rows = [dict(r) for r in rows]
-
-    # 计算每个警情的推送天数 + 超期提醒（3天未建档）
-    now_dt = datetime.now()
-    for r in rows:
-        dispatch_str = r.get('dispatched_at') or r.get('received_at')
-        if dispatch_str:
-            try:
-                dt = datetime.fromisoformat(dispatch_str)
-                days_since = (now_dt - dt).days
-                r['dispatch_days'] = days_since
-                r['overdue'] = days_since >= 3 and not r.get('case_id')
-            except:
-                r['dispatch_days'] = None
-                r['overdue'] = False
-        else:
-            r['dispatch_days'] = None
-            r['overdue'] = False
-
-    direct_cases = db.execute("""
-        SELECT 
-            c.id as case_id,
-            c.case_number,
-            c.accident_time,
-            c.accident_location,
-            c.case_status,
-            c.officer_name,
-            c.settlement_number,
-            u.username as creator_name,
-            u.unit as creator_unit
+    # 也统计接警直录案件
+    direct_total = db.execute("""
+        SELECT COUNT(*) as cnt,
+               SUM(CASE WHEN case_status = 'closed' THEN 1 ELSE 0 END) as closed_count,
+               SUM(CASE WHEN case_status = 'assigned' THEN 1 ELSE 0 END) as assigned_count
         FROM cases c
         JOIN users u ON c.created_by = u.id
         WHERE u.role = '事故队接警'
            AND (c.incident_id IS NULL OR c.incident_id = 0)
-        ORDER BY c.accident_time DESC
-    """).fetchall()
-
-    groups = db.execute("""
-        SELECT DISTINCT unit FROM users 
-        WHERE unit LIKE '事故队-%' AND unit != '事故队'
-        ORDER BY unit
-    """).fetchall()
-    group_list = [r['unit'] for r in groups]
-
+    """).fetchone()
+    
+    summary = []
+    grand_total = 0
+    grand_filed = 0
+    grand_unfiled = 0
+    grand_overdue = 0
+    grand_closed = 0
+    grand_assigned = 0
+    
+    for r in stats:
+        d = dict(r)
+        summary.append(d)
+        grand_total += d['total_dispatched']
+        grand_filed += d['filed_count']
+        grand_unfiled += d['unfiled_count']
+        grand_overdue += d['overdue_count']
+        grand_closed += d['closed_count']
+        grand_assigned += d['assigned_count']
+    
     db.close()
     return render_template('reconcile_case_review.html',
-        rows=rows,
-        direct_cases=direct_cases,
-        group_list=group_list)
+        summary=summary,
+        direct_total=dict(direct_total),
+        grand_total=grand_total,
+        grand_filed=grand_filed,
+        grand_unfiled=grand_unfiled,
+        grand_overdue=grand_overdue,
+        grand_closed=grand_closed,
+        grand_assigned=grand_assigned)

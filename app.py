@@ -187,8 +187,9 @@ def can_edit_case(case_creator_id, case_status=None, case_officer_name=None):
         # 办案组/中队/机动队：只能编辑本组未结案案件
         user_unit = session.get('unit', '')
         if user_unit and (user_unit.startswith('事故队-') or user_unit.endswith('中队') or user_unit == '机动队'):
+            # 如果案件没有指定办案民警，检查是否为自己创建的案件
             if not case_officer_name:
-                return False
+                return user_id == case_creator_id
             # 检查案件的 officer_name 是否属于同 unit 的用户
             db = get_db()
             match = db.execute(
