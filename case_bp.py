@@ -2129,7 +2129,7 @@ def transfer_case(case_id):
         new_officer = '调度待分配'
         log_msg = '案件从 [' + old_officer + '] 退回调度，原因：' + reason
     else:
-        new_officer = target_unit
+        new_officer = ''
         log_msg = '案件从 [' + old_officer + '] 流转至 [' + target_unit + ']，原因：' + reason
     
     db.execute('UPDATE cases SET officer_name=? WHERE id=?', (new_officer, case_id))
@@ -2146,7 +2146,7 @@ def transfer_case(case_id):
     db.commit()
     db.close()
     
-    flash('案件已成功流转至 ' + new_officer + '！', 'success')
+    flash('案件已成功流转至 ' + (new_officer or target_unit) + '！', 'success')
     return redirect(url_for('case.edit_case', case_id=case_id))
 
 

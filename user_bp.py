@@ -6,6 +6,7 @@ import datetime
 import re
 import json
 import sqlite3
+import logging
 import os
 
 bp = Blueprint('user', __name__, template_folder='templates')
@@ -21,7 +22,7 @@ def log_operation(action, message):
         )
         db.commit()
     except Exception:
-        pass
+        logging.exception('log_operation() 日志写入失败')
 
 @bp.route('/users')
 def list_users():
@@ -53,7 +54,6 @@ def add_user():
         if not username or not password:
             flash('用户名和密码不能为空', 'error')
             return redirect(url_for('user.add_user'))
-
         db = get_db()
         try:
             db.execute('INSERT INTO users (username, password, role, unit) VALUES (?,?,?,?)',
@@ -67,9 +67,7 @@ def add_user():
         finally:
             pass
 
-        return redirect(url_for('user.add_user'))
-
-        return redirect(url_for('user.add_user'))
+        return redirect(url_for("user.add_user"))
 
     return render_template('user_form.html', user=None, action='add')
 

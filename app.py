@@ -13,6 +13,7 @@ import re
 import json
 import secrets
 import sqlite3
+import logging
 
 import config
 from db import get_db, init_app
@@ -151,7 +152,7 @@ def inject_globals():
             defaults['officer_pending_count'] = r3['cnt'] if r3 else 0
 
     except Exception:
-        pass
+        logging.exception('inject_globals() 数据库异常')
 
     defaults['type_map'] = type_map
     return defaults
@@ -473,8 +474,8 @@ def login():
     
     error = None
     if request.method == 'POST':
-        username = request.form['username']
-        password = request.form['password']
+        username = request.form.get('username', '')
+        password = request.form.get('password', '')
         
         # 密码验证（实际项目请改用 bcrypt）
         user = get_db().execute(

@@ -497,8 +497,9 @@ def backup_download(filename):
     if not require_role(('admin',)):
         return redirect(url_for('index'))
     backup_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backups')
-    filepath = os.path.join(backup_dir, filename)
-    if '..' in filename or not os.path.exists(filepath):
+    safe_name = os.path.basename(filename)
+    filepath = os.path.join(backup_dir, safe_name)
+    if not filepath.startswith(os.path.abspath(backup_dir) + os.sep) or not os.path.exists(filepath):
         abort(404)
     return send_file(filepath, as_attachment=True)
 
