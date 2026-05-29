@@ -29,16 +29,11 @@
                    placeholder="输入街道/路段，如：建设大道与解放大道交叉口"
                    value="{% if incident and incident.location %}{{ incident.location | replace('武汉市江汉区','') }}{% endif %}"
                    autocomplete="off" required>
-            <button type="button" id="btn-check-dup" class="btn btn-outline-danger">
-              <i class="bi bi-search"></i> 查重
-            </button>
           </div>
           {# 辖区中队提示 #}
           <div id="unit-hint" class="mt-2" style="min-height:28px">
             <span class="text-muted small">请输入街道名称，将自动显示所属辖区管理中队供参考</span>
           </div>
-          {# 重复警情提示区域 #}
-          <div id="dup-result" class="mt-2" style="display:none"></div>
         </div>
         {% else %}
         {# ===== 视频快处：保留原有完整地址输入 ===== #}
@@ -210,7 +205,6 @@ const streetInput   = document.getElementById('location-street');
 const unitHint      = document.getElementById('unit-hint');
 const locationFull  = document.getElementById('location-full');
 const suggestedUnit = document.getElementById('suggested-unit');
-const dupResult     = document.getElementById('dup-result');
 const receivedAt    = document.getElementById('received-at');
 const callerInfo    = document.getElementById('caller-info');
 const plateNo       = document.getElementById('plate-no');
@@ -239,127 +233,6 @@ function updateUnitHint() {
       '</span>';
   }
 }
-
-// ===== 2. 查重功能 =====
-let dupCheckTimer = null;
-const TYPE_MAP = {
-  'collision':'碰撞事故','property_damage':'财产损失事故','injury':'伤人事故',
-  'fatality':'死亡事故','hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故',
-  'pedestrian':'行人事故','multi_vehicle':'多车碰撞事故',
-  'single_vehicle':'单车事故','ebike':'电动车事故','rear_end':'追尾事故','scrape':'刮擦事故','damage':'车辆受损','single':'单方事故','minor':'轻微事故','unknown':'未知类型'
-};
-const STATUS_MAP = {
-  'pending':'待派发','unit_assigned':'已派单位','dispatched':'已派发',
-  'accepted':'已接单','case_created':'已建案'
-};
-
-function doDuplicateCheck() {
-  const street  = streetInput.value.trim();
-  const plate   = plateNo.value.trim();
-  const caller  = callerInfo.value.trim();
-
-  if (!street && !plate && !caller) {
-    dupResult.style.display = 'none';
-    return;
-  }
-
-  const params = new URLSearchParams({
-    street:       street,
-    received_at:  receivedAt.value,
-    caller_info:  caller,
-    plate:        plate
-  });
-
-  dupResult.innerHTML =
-    '<div class="text-muted small"><i class="bi bi-hourglass-split me-1"></i>正在查询疑似重复警情...</div>';
-  dupResult.style.display = 'block';
-
-  fetch('/api/check_incident_duplicate?' + params.toString())
-    .then(r => r.json())
-    .then(res => {
-      if (res.code !== 200) {
-        dupResult.innerHTML =
-          '<div class="alert alert-secondary py-2 small mb-0">' + res.message + '</div>';
-        return;
-      }
-
-      const matches = res.data.matches || [];
-      if (matches.length === 0) {
-        dupResult.innerHTML =
-          '<div class="alert alert-success py-2 small mb-0">' +
-          '<i class="bi bi-check-circle me-1"></i>未发现重复警情，可以继续录入' +
-          '</div>';
-        return;
-      }
-
-      let html =
-        '<div class="alert alert-danger py-2 small mb-0">' +
-        '<i class="bi bi-exclamation-triangle me-1"></i>' +
-        '<strong>发现 ' + matches.length + ' 条疑似重复警情，请核实：</strong>' +
-        '<div class="list-group list-group-flush mt-2">';
-
-      matches.forEach(m => {
-        const typeLabel  = TYPE_MAP[m.incident_type]     || m.incident_type || '—';
-        const statusLabel= STATUS_MAP[m.status]           || m.status || '—';
-        const reasonColor= m.match_reason.includes('号牌') ? 'text-danger' : 'text-primary';
-        html +=
-          '<div class="list-group-item px-2 py-2">' +
-            '<div class="d-flex justify-content-between align-items-start">' +
-              '<div>' +
-                '<a href="/incident/' + m.id + '" target="_blank" class="fw-bold text-decoration-none">' +
-                m.incident_number + '</a> ' +
-                '<span class="badge bg-' + (m.status==='pending'?'warning text-dark':
-                  (m.status==='unit_assigned'?'primary':
-                  (m.status==='dispatched'?'info':'secondary'))) + ' ms-1">' +
-                statusLabel + '</span>' +
-              '</div>' +
-              '<span class="badge bg-light text-dark small">' + m.received_at.replace('T', ' ') + '</span>' +
-            '</div>' +
-            '<div class="small mt-1"><i class="bi bi-geo-alt me-1"></i>' + m.location + '</div>' +
-            '<div class="small mt-1">' +
-              '<span class="badge bg-light text-dark me-1">' + typeLabel + '</span>' +
-              '<span class="' + reasonColor + ' fw-semibold"><i class="bi bi-link-45deg me-1"></i>' +
-              m.match_reason + '</span>' +
-            '</div>' +
-            (m.assigned_unit ? '<div class="small mt-1 text-muted">处理单位：' + m.assigned_unit + '</div>' : '') +
-          '</div>';
-      });
-
-      html +=
-        '</div>' +
-        '<div class="mt-2 d-flex gap-2">' +
-          '<a href="/incident/' + matches[0].id + '" target="_blank" class="btn btn-sm btn-outline-danger">' +
-          '<i class="bi bi-box-arrow-up-right me-1"></i>查看警情</a>' +
-          '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="hideDupResult()">' +
-          '<i class="bi bi-x-lg me-1"></i>忽略并继续录入</button>' +
-        '</div>' +
-        '</div>';
-      dupResult.innerHTML = html;
-    })
-    .catch(() => {
-      dupResult.innerHTML =
-        '<div class="alert alert-secondary py-2 small mb-0">' +
-        '<i class="bi bi-wifi me-1"></i>查询失败，请检查网络' +
-        '</div>';
-    });
-}
-
-function hideDupResult() {
-  dupResult.style.display = 'none';
-}
-
-// 手动查重按钮
-document.getElementById('btn-check-dup').addEventListener('click', doDuplicateCheck);
-
-// 地点/号牌变化时自动查重（防抖 800ms）
-function scheduleDupCheck() {
-  clearTimeout(dupCheckTimer);
-  dupCheckTimer = setTimeout(doDuplicateCheck, 800);
-}
-streetInput.addEventListener('input', scheduleDupCheck);
-callerInfo.addEventListener('input',  scheduleDupCheck);
-plateNo.addEventListener('input',    scheduleDupCheck);
-receivedAt.addEventListener('change', scheduleDupCheck);
 
 // ===== 3. 表单提交校验 =====
 document.getElementById('incident-form').addEventListener('submit', function(e) {
