@@ -27,7 +27,7 @@
                 <option value="video_officer" {% if user and user.role == 'video_officer' %}selected{% endif %}>🎥 视频快处（独立接警建案）</option>
             </select>
         </div>
-        <div class="mb-3" id="unit-field" style="display:none;">
+        <div class="mb-3" id="unit-field">
             <label class="form-label">所属单位</label>
             <select name="unit" class="form-select">
                 <option value="" {% if not user or not user.unit %}selected{% endif %}>-- 选择单位 --</option>
@@ -42,21 +42,10 @@
                 <option value="数据统计" {% if user and user.unit == '数据统计' %}selected{% endif %}>数据统计</option>
             </select>
         </div>
-        <script>
-        (function() {
-            var roleSelect = document.getElementById('role-select');
-            var unitField = document.getElementById('unit-field');
-            function toggleUnit() {
-                var show = (roleSelect.value === 'dispatcher' || roleSelect.value === 'officer' || roleSelect.value === 'statistician' || roleSelect.value === 'video_officer');
-                unitField.style.display = show ? 'block' : 'none';
-            }
-            roleSelect.addEventListener('change', toggleUnit);
-            toggleUnit();
-        })();
-        </script>
         <button type="submit" class="btn btn-primary">保存</button>
         <a href="{{ url_for('user.list_users') }}" class="btn btn-secondary">取消</a>
     </form>
 </div>
 {% endblock %}
+
 
