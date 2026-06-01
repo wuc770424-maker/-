@@ -15,19 +15,40 @@ def reconcile_index():
 
     db = get_db()
     
-    # 日期参数，默认为当天
     date_str = request.args.get('date', '').strip()
-    if not date_str:
-        date_str = datetime.now().strftime('%Y-%m-%d')
+    start_str = request.args.get('start_date', '').strip()
+    end_str = request.args.get('end_date', '').strip()
     
-    try:
-        query_date = datetime.strptime(date_str, '%Y-%m-%d')
-    except ValueError:
-        query_date = datetime.now()
-        date_str = query_date.strftime('%Y-%m-%d')
+    # 判断模式：同时提供 start_date 和 end_date 则为区间模式
+    is_range = bool(start_str and end_str)
     
-    fmt_start = query_date.strftime('%Y-%m-%dT00:00:00')
-    fmt_end = query_date.strftime('%Y-%m-%dT23:59:59')
+    if is_range:
+        try:
+            query_start = datetime.strptime(start_str, '%Y-%m-%d')
+            query_end = datetime.strptime(end_str, '%Y-%m-%d')
+            fmt_start = query_start.strftime('%Y-%m-%dT00:00:00')
+            fmt_end = query_end.strftime('%Y-%m-%dT23:59:59')
+            display_title = start_str + ' ~ ' + end_str
+            range_days = (query_end - query_start).days + 1
+        except ValueError:
+            is_range = False
+    
+    if not is_range:
+        # 单日模式（原有逻辑）
+        if not date_str:
+            date_str = datetime.now().strftime('%Y-%m-%d')
+        try:
+            query_date = datetime.strptime(date_str, '%Y-%m-%d')
+        except ValueError:
+            query_date = datetime.now()
+            date_str = query_date.strftime('%Y-%m-%d')
+        fmt_start = query_date.strftime('%Y-%m-%dT00:00:00')
+        fmt_end = query_date.strftime('%Y-%m-%dT23:59:59')
+        display_title = date_str
+        range_days = 1
+        start_str = date_str
+        end_str = date_str
+    
     
     # 当日接警总数
     total_recv = db.execute(
@@ -69,14 +90,24 @@ def reconcile_index():
             'pct': round(pct, 1),
         })
     
-    # 前后日期
-    prev_date = (query_date - timedelta(days=1)).strftime('%Y-%m-%d')
-    next_date = (query_date + timedelta(days=1)).strftime('%Y-%m-%d')
-    is_today = (query_date.date() == datetime.now().date())
+    # 前后日期导航
+    if is_range:
+        prev_date = (query_start - timedelta(days=range_days)).strftime('%Y-%m-%d')
+        next_date = (query_end + timedelta(days=range_days)).strftime('%Y-%m-%d')
+        is_today = (query_end.date() >= datetime.now().date()) if is_range else False
+    else:
+        prev_date = (query_date - timedelta(days=1)).strftime('%Y-%m-%d')
+        next_date = (query_date + timedelta(days=1)).strftime('%Y-%m-%d')
+        is_today = (query_date.date() == datetime.now().date())
 
     db.close()
     return render_template('reconcile.html',
         date_str=date_str,
+        start_date=start_str,
+        end_date=end_str,
+        is_range=is_range,
+        display_title=display_title,
+        range_days=range_days,
         total_recv=total_recv,
         total_dispatched=total_dispatched,
         total_pending=total_recv - total_dispatched,

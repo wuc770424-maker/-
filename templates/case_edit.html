@@ -173,7 +173,7 @@
   <!-- admin/dispatcher/reviewer：只读显示，通过审核流程变更状态 -->
   <input type="hidden" name="case_status" value="{{ case['case_status'] }}">
   <input type="text" class="form-control"
-    value="{% if case['case_status']=='under_investigation' %}调查中{% elif case['case_status']=='assigned' %}已定责{% elif case['case_status']=='closed' %}已结案{% else %}{{ case['case_status'] }}{% endif %}"
+    value="{% if pending_review %}待审核{% elif case['case_status']=='under_investigation' %}调查中{% elif case['case_status']=='assigned' %}已定责{% elif case['case_status']=='closed' %}已结案{% else %}{{ case['case_status'] }}{% endif %}"
     readonly style="background:#f8f9fa;">
 {% endif %}
 </div>
@@ -400,10 +400,20 @@ function removePartyRow(btn) {
   }
 }
 </script>
+<script>
+function submitForReview() {
+  var s = document.getElementsByName('case_status')[0];
+  if (s) s.value = 'closed';
+  document.querySelector('form').submit();
+}
+</script>
 </div>
 <div class="col-12 mt-4">
 <button type="submit" class="btn btn-primary">💾 保存修改</button>
 {% if case['case_status'] != 'closed' and not pending_review %}
+  {% if (session.get('role') == '事故队接警' or (session.get('role') == 'officer' and session.get('unit', '').startswith('事故队'))) and case['case_status'] == 'under_investigation' %}
+  <button type="button" class="btn btn-success ms-2" onclick="submitForReview()">提交结案审核</button>
+  {% endif %}
 {% endif %}
 {% if session.get("role") in ("dispatcher", "admin") and case["case_status"] != "closed" %}
 <button type="button" class="btn btn-success ms-2" onclick="showEditQuickClose({{ case["id"] }}, '{{ case["case_number"] }}')">✅ 结案</button>

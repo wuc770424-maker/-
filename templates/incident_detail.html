@@ -250,6 +250,8 @@
                     data-unit="事故队-八组" onclick="selectGroupDispatch(this)">八组</button>
                   <button type="button" class="btn btn-sm btn-outline-primary officer-btn-dispatch"
                     data-unit="事故队-九组" onclick="selectGroupDispatch(this)">九组</button>
+                  <button type="button" class="btn btn-sm btn-outline-danger officer-btn-dispatch"
+                    data-unit="事故队" onclick="selectGroupDispatch(this)">接待组</button>
                 </div>
               </div>
               {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('\u4e8b\u6545') and unit_name not in ('\u5f85\u5b9a') %}
@@ -411,6 +413,8 @@
                     data-unit="事故队-八组" onclick="selectGroupReassign(this)">八组</button>
                   <button type="button" class="btn btn-sm btn-outline-primary officer-btn-reassign"
                     data-unit="事故队-九组" onclick="selectGroupReassign(this)">九组</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger officer-btn-reassign"
+                      data-unit="事故队" onclick="selectGroupReassign(this)">接待组</button>
                 </div>
               </div>
               {% for unit_name, unit_officers in all_officers_by_unit.items() if not unit_name.startswith('事故') and unit_name not in ('待定') %}
@@ -451,6 +455,7 @@
               <option value="事故队-七组">事故队-七组</option>
               <option value="事故队-八组">事故队-八组</option>
               <option value="事故队-九组">事故队-九组</option>
+                <option value="事故队">接待组</option>
               <option value="机动队">机动队</option>
             </select>
           </div>

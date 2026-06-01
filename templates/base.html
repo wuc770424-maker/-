@@ -48,23 +48,30 @@
 <div class="col-xl-2 col-lg-2 col-md-3 col-12 sidebar p-3">
 <h5><img src="/static/badge.png" style="height:28px;vertical-align:middle;margin-right:4px;">江汉区交通大队<br>案件管理系统</h5>
 <nav>
+{% set is_sq = session.get('unit') in ('一中队','二中队','三中队','四中队','机动队') %}
 
 {% if session.get('role') in ('command', 'admin') %}
+{% if not is_sq %}
 <a href="{{ url_for('incident.incident_list') }}" class="nav-link {% if request.endpoint == 'incident_list' %}active{% endif %}"><i class="fas fa-phone-alt"></i> 接警单
   {% if incident_pending_count > 0 %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ incident_pending_count }}</span>{% endif %}
   {% if dispatch_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ dispatch_pending_count }}</span>{% endif %}
 </a>
 {% endif %}
+{% endif %}
 
 {% if session.get('role') in ('officer', 'dispatcher', 'admin') %}
+{% if not is_sq %}
 <a href="{{ url_for('incident.my_dispatches') }}" class="nav-link {% if request.endpoint == 'my_dispatches' %}active{% endif %}"><i class="fas fa-tasks"></i> 我的派单
   {% if my_dispatch_count > 0 and session.get('role') == 'dispatcher' %}<span class="badge bg-warning text-dark rounded-pill ms-1">{{ my_dispatch_count }}</span>{% endif %}
   {% if officer_pending_count > 0 and session.get('role') == 'officer' %}<span class="badge bg-danger rounded-pill ms-1">{{ officer_pending_count }}</span>{% endif %}
 </a>
 {% endif %}
+{% endif %}
 
 {% if session.get('role') in ('clerk', 'officer', 'reviewer', 'admin', 'dispatcher', '事故队接警') and not session.get('unit', '').startswith('事故队-') %}
+{% if not is_sq %}
 <a href="{{ url_for('case.manage_cases') }}" class="nav-link {% if request.endpoint == 'manage_cases' %}active{% endif %}"><i class="fas fa-pen"></i> 录入案件</a>
+{% endif %}
 {% endif %}
 
 {% if session.get('role') in ('officer', 'clerk', 'video_officer', '事故队接警') %}
@@ -72,54 +79,76 @@
 {% endif %}
 
 {% if session.get('role') in ('video_officer', 'admin') %}
+{% if not is_sq %}
 <a href="{{ url_for('video.video_new_incident') }}" class="nav-link {% if request.endpoint == 'video_new_incident' %}active{% endif %}"><i class="fas fa-video"></i> 视频接警</a>
 <a href="{{ url_for('video.video_incident_list') }}" class="nav-link {% if request.endpoint == 'video_incident_list' %}active{% endif %}"><i class="fas fa-clapperboard"></i> 视频接警单</a>
+{% endif %}
 {% endif %}
 
 <a href="{{ url_for('case.search_case') }}" class="nav-link {% if request.endpoint == 'search_case' %}active{% endif %}"><i class="fas fa-search"></i> 案件查询</a>
 {% if session.get('role') not in ('command', 'statistician', 'reviewer', 'video_officer', '事故队审核') and not session.get('unit', '').startswith('事故队-') %}
+{% if not is_sq %}
 <a href="{{ url_for('case.case_archive') }}" class="nav-link {% if request.endpoint == 'case_archive' %}active{% endif %}"><i class="fas fa-clipboard-list"></i> 来队备案</a>
 {% endif %}
+{% endif %}
 {% if session.get('role') not in ('command', 'statistician', 'video_officer', '事故队审核') %}
+{% if not is_sq %}
 <a href="{{ url_for('case.closed_case_review') }}" class="nav-link {% if request.endpoint == 'closed_case_review' %}active{% endif %}"> <i class="fas fa-check-circle"></i> 已结案审核
   {% if closed_review_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ closed_review_count }}</span>{% endif %}
 </a>
 {% endif %}
+{% endif %}
 {% if session.get('role') in ('command', 'reviewer', 'admin') %}
   {% if not session.get('unit', '').startswith('事故队-') %}
+  {% if not is_sq %}
   <a href="{{ url_for('stats.command_stats') }}" class="nav-link {% if request.endpoint == 'command_stats' %}active{% endif %}"><i class="fas fa-chart-bar"></i> 指挥中心统计</a>
+  {% endif %}
   {% endif %}
 {% endif %}
 {% if session.get('role') in ('officer', 'reviewer', 'admin', 'statistician') and not session.get('unit', '').startswith('事故队-') %}
+{% if not is_sq %}
 <a href="{{ url_for('stats.stats') }}" class="nav-link {% if request.endpoint == 'stats.stats' %}active{% endif %}"><i class="fas fa-chart-pie"></i> 案件统计</a>
 {% endif %}
+{% endif %}
   {% if session.get('role') in ('officer', 'admin') and not session.get('unit', '').startswith('事故队-') %}
+  {% if not is_sq %}
   <a href="{{ url_for('stats.group_stats') }}" class="nav-link {% if request.endpoint == 'group_stats' %}active{% endif %}"><i class="fas fa-chart-line"></i> 办案组统计</a>
   {% endif %}
+  {% endif %}
 {% if session.get('role') in ('admin', 'reviewer') %}
+{% if not is_sq %}
 <a href="{{ url_for('system.system_stats') }}" class="nav-link {% if request.endpoint == 'system_stats' %}active{% endif %}"><i class="fas fa-chart-simple"></i> 系统统计分析</a>
+{% endif %}
 {% endif %}
 
 {% if session.get('role') in ('reviewer', 'admin', 'dispatcher', 'command') %}
+{% if not is_sq %}
 <a href="{{ url_for('reconcile.reconcile_index') }}" class="nav-link {% if request.endpoint == 'reconcile.reconcile_index' %}active{% endif %}"><i class="fas fa-scale-balanced"></i> 警情对账</a>
+{% endif %}
 {% endif %}
 
 {% if session.get('role') in ('reviewer', 'admin', '事故队审核') %}
+{% if not is_sq %}
 <a href="{{ url_for('case.modification_requests') }}" class="nav-link {% if request.endpoint == 'modification_requests' %}active{% endif %}">📋 修改审批
   {% if pending_request_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ pending_request_count }}</span>{% endif %}
 </a>
 {% endif %}
+{% endif %}
 {% if session.get('role') in ('dispatcher', 'admin', '事故队审核') %}
+{% if not is_sq %}
 <a href="{{ url_for('case.case_reviews') }}" class="nav-link {% if request.endpoint == 'case_reviews' %}active{% endif %}"><i class="fas fa-clipboard-check"></i> 定责/结案审核
   {% if case_review_pending_count > 0 %}<span class="badge bg-danger rounded-pill ms-1">{{ case_review_pending_count }}</span>{% endif %}
 </a>
 <a href="{{ url_for('reconcile.case_review') }}" class="nav-link {% if request.endpoint == 'reconcile.case_review' %}active{% endif %}"><i class="fas fa-balance-scale"></i> 案件对账</a>
 <a href="{{ url_for('case.file_transfer') }}" class="nav-link {% if request.endpoint == 'file_transfer' %}active{% endif %}"><i class="fas fa-folder-open"></i> 档案借调</a>
 {% endif %}
+{% endif %}
 {% if session.get('role') == 'admin' %}
+{% if not is_sq %}
 <a href="{{ url_for('user.list_users') }}" class="nav-link {% if request.endpoint == 'list_users' %}active{% endif %}"><i class="fas fa-users"></i> 用户管理</a>
 <a href="{{ url_for('system.system_settings') }}" class="nav-link {% if request.endpoint == 'system_settings' %}active{% endif %}"><i class="fas fa-gear"></i> 系统设置</a>
       <a href="{{ url_for('system.operation_logs') }}" class="nav-link {% if request.endpoint == 'operation_logs' %}active{% endif %}"><i class="fas fa-list"></i> 操作日志</a>
+{% endif %}
 {% endif %}
 {% if session.get('logged_in') %}
 <div class="mt-3 ps-3 small" style="color:#fff">当前用户：{{ session.get('username') }}

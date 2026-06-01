@@ -24,7 +24,7 @@ def system_stats():
     now = datetime.date.today()
 
     # 时间维度筛选
-    dim = request.args.get('dim', 'month')
+    dim = request.args.get('dim', 'quarter')
     date_from = request.args.get('date_from', '').strip()
     date_to = request.args.get('date_to', '').strip()
     

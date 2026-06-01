@@ -1,4 +1,4 @@
-﻿# case - 案件核心蓝图
+# case - 案件核心蓝图
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash, jsonify, send_file, current_app
 from db import get_db
 from auth import require_role, can_edit_case, is_case_group_officer
@@ -37,7 +37,7 @@ def search_case():
     }
 
     sql = '''
-        SELECT c.*, u.username as created_by_name, u2.unit as officer_unit,
+        SELECT c.*, (SELECT 1 FROM case_review_requests r WHERE r.case_id = c.id AND r.status = 'pending' LIMIT 1) as has_pending_review, u.username as created_by_name, u2.unit as officer_unit,
                (SELECT GROUP_CONCAT(party_name, '、') FROM parties WHERE case_id = c.id) as party_names
         FROM cases c
         JOIN users u ON c.created_by=u.id
@@ -660,7 +660,7 @@ def my_cases():
     status_filter = request.args.get("status", "").strip()
     
     if role == "officer" and my_unit.startswith("事故队"):
-        sql = "SELECT i.id, COALESCE((SELECT case_number FROM cases WHERE id = i.case_id), i.incident_number) as case_number, i.case_id, i.received_at as accident_time, i.location as accident_location, COALESCE(i.case_status, i.status) as case_status, i.incident_type as case_type, i.description, i.created_at, i.assigned_unit, i.dispatched_unit, i.status as incident_status, (SELECT GROUP_CONCAT(party_name, '、') FROM parties WHERE case_id = i.case_id) as party_names, (SELECT vehicle_plates FROM cases WHERE id = i.case_id) as vehicle_plates FROM incidents i WHERE (i.dispatched_unit = ? OR i.dispatched_to = ?) AND datetime(i.received_at) >= datetime('now', '-30 days') AND i.status NOT IN ('pending', 'unit_assigned')"
+        sql = "SELECT i.id, COALESCE((SELECT case_number FROM cases WHERE id = i.case_id), i.incident_number) as case_number, i.case_id, i.received_at as accident_time, i.location as accident_location, COALESCE(i.case_status, i.status) as case_status, (SELECT 1 FROM case_review_requests r WHERE r.case_id = i.case_id AND r.status = 'pending' LIMIT 1) as has_pending_review, i.incident_type as case_type, i.description, i.created_at, i.assigned_unit, i.dispatched_unit, i.status as incident_status, (SELECT GROUP_CONCAT(party_name, '、') FROM parties WHERE case_id = i.case_id) as party_names, (SELECT vehicle_plates FROM cases WHERE id = i.case_id) as vehicle_plates FROM incidents i WHERE (i.dispatched_unit = ? OR i.dispatched_to = ?) AND datetime(i.received_at) >= datetime('now', '-30 days') AND i.status NOT IN ('pending', 'unit_assigned')"
         params = [my_unit, session["user_id"]]
         
         if keyword:
@@ -680,7 +680,7 @@ def my_cases():
         sql += " ORDER BY i.received_at DESC LIMIT 200"
         cases = db.execute(sql, params).fetchall()
     else:
-        sql = "SELECT c.*, c.id as case_id, u.username as created_by_name FROM cases c JOIN users u ON c.created_by = u.id WHERE c.created_by = ?"
+        sql = "SELECT c.*, (SELECT 1 FROM case_review_requests r WHERE r.case_id = c.id AND r.status = 'pending' LIMIT 1) as has_pending_review, c.id as case_id, u.username as created_by_name FROM cases c JOIN users u ON c.created_by = u.id WHERE c.created_by = ?"
         params = [session["user_id"]]
         
         if keyword:
@@ -777,11 +777,12 @@ def manage_cases():
                 plate = data.get(f'party_plate_{i}', '').strip()
                 id_num = data.get(f'party_id_{i}', '').strip()
                 address = data.get(f'party_address_{i}', '').strip()
+                vehicle_stat = data.get(f'party_vehicle_status_{i}', '').strip()
                 conn.execute('''
                     INSERT INTO parties (case_id, party_name, party_role, liability, contact_phone, vehicle_type,
                                          vehicle_plate, identity_number, address, vehicle_status)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (case_id, name, role, liability, phone, vid, plate, id_num, address))
+                ''', (case_id, name, role, liability, phone, vid, plate, id_num, address, vehicle_stat))
                 i += 1
 
             # 如果case_number是临时号（含-xxx），生成正式案号
@@ -1365,11 +1366,12 @@ def edit_case(case_id):
                 plate = data.get(f'party_plate_{i}', '').strip()
                 id_num = data.get(f'party_id_{i}', '').strip()
                 address = data.get(f'party_address_{i}', '').strip()
+                vehicle_stat = data.get(f'party_vehicle_status_{i}', '').strip()
                 db.execute('''
                     INSERT INTO parties (case_id, party_name, party_role, contact_phone, vehicle_type,
                                          vehicle_plate, identity_number, address, vehicle_status)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (case_id, name, party_role, phone, vid, plate, id_num, address))
+                ''', (case_id, name, party_role, phone, vid, plate, id_num, address, vehicle_stat))
                 i += 1
             db.commit()
             flash('案件信息更新成功！', 'success')

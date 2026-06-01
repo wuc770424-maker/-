@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
 交通事故案件管理系统 - Web 应用入口
@@ -22,6 +22,7 @@ import license_control
 app = Flask(__name__)
 app.config.from_object('config')
 app.secret_key = config.SECRET_KEY
+app.jinja_env.auto_reload = True
 init_app(app)
 
 # 确保上传目录存在（如果已存在则跳过，避免权限问题）

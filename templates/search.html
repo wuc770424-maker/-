@@ -153,12 +153,12 @@
                  'multi_vehicle':'多车','single_vehicle':'单车','pedestrian':'行人',
                  'ebike':'电动车','rear_end':'追尾','scrape':'刮擦','hit_and_run':'逃逸',
                  'drunk_driving':'饮酒','electric_vehicle':'电动车','damage':'车辆受损',
-                 'single':'单方事故','other':'其他','unknown':'其他'}.get(c['case_type'], c['case_type']) }}
+                 'single':'单方事故','minor':'轻微事故','other':'其他','unknown':'其他'}.get(c['case_type'], c['case_type']) }}
             </span>
           </td>
           <td>
-            <span class="badge bg-{{ 'warning' if c['case_status']=='under_investigation' else 'info' if c['case_status']=='assigned' else 'success' }}">
-              {{ {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'}[c['case_status']] }}
+            <span class="badge bg-{{ 'secondary' if c['has_pending_review'] else 'warning' if c['case_status']=='under_investigation' else 'info' if c['case_status']=='assigned' else 'success' }}">
+              {{ '待审核' if c['has_pending_review'] else {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'}[c['case_status']] }}
             </span>
           </td>
           <td>{{ c['officer_display'] }}</td>
@@ -276,8 +276,8 @@ document.getElementById('platePeriodForm').addEventListener('submit', function(e
                        'multi_vehicle':'多车碰撞','single_vehicle':'单车','pedestrian':'行人',
                        'hit_and_run':'逃逸','drunk_driving':'饮酒驾车',
                        'electric_vehicle':'电动车','damage':'车辆受损',
-                       'single':'单方事故','other':'其他','unknown':'其他'};
-      const statusMap = {'under_investigation':'调查中','assigned':'已定责','closed':'已结案'};
+                       'single':'单方事故','minor':'轻微事故','other':'其他','unknown':'其他'};
+      const statusMap = {'pending':'待处理','under_investigation':'调查中','assigned':'已定责','closed':'已结案','archived':'已归档','returned':'已退回'};
 
       if (data.count === 0) {
         document.getElementById('platePeriodResult').style.display = 'none';

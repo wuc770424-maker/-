@@ -68,13 +68,13 @@
     {% set status_labels = {'pending':'待处理','unit_assigned':'已派单位','dispatched':'已派警','accepted':'已接单','case_created':'已建案','under_investigation':'调查中','assigned':'已定责','closed':'已结案','archived':'已归档','returned':'已退回','forwarded':'已转发','rejected':'已驳回','draft':'草稿','submitted':'待审核','approved':'已批准'} %}
     {% set status_colors = {'pending':'warning','unit_assigned':'primary','dispatched':'warning','accepted':'secondary','case_created':'success','under_investigation':'warning','assigned':'info','closed':'success','archived':'secondary','returned':'danger','forwarded':'secondary','rejected':'danger'} %}
     <span class="badge bg-{{ status_colors.get(c['case_status'], 'secondary') }}">
-      {% if c['has_pending_review'] %}已提交审核{% else %}{{ status_labels.get(c['case_status'], c['case_status']) }}{% endif %}
+      {% if c['has_pending_review'] %}待审核{% else %}{{ status_labels.get(c['case_status'], c['case_status']) }}{% endif %}
     </span>
   </td>
   <td>
     {% set type_labels = {'property_damage':'财产损失事故','collision':'碰撞事故','injury':'伤人事故','fatality':'死亡事故','electric_vehicle':'电动车事故',
                        'multi_vehicle':'多车碰撞事故','single_vehicle':'单车事故','pedestrian':'行人事故',
-                       'hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故','ebike':'电动车事故','rear_end':'追尾事故','scrape':'刮擦事故','damage':'车辆受损','single':'单方事故','minor':'轻微事故'} %}
+                       'hit_and_run':'逃逸事故','drunk_driving':'饮酒驾车事故','ebike':'电动车事故','rear_end':'追尾事故','scrape':'刮擦事故','damage':'车辆受损','single':'单方事故','minor':'轻微事故','other':'其他','unknown':'其他'} %}
     <span class="badge bg-secondary">{{ type_labels.get(c['case_type'], c['case_type']) }}</span>
   </td>
   <td>{{ c['party_names'] or '—' }}{% if c['vehicle_plates'] %}<br><small class="text-muted">{{ c['vehicle_plates'] }}</small>{% endif %}</td>

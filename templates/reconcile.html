@@ -92,12 +92,27 @@
 <div class="d-flex justify-content-between align-items-start flex-wrap mb-3">
   <div>
     <h4><i class="fas fa-scale-balanced me-2"></i>警情对账</h4>
-    <p class="text-muted mb-0">指挥中心每日接警、派发、各中队接单及现场结案统计</p>
+    <p class="text-muted mb-0">
+      {% if is_range %}
+      统计区间：{{ display_title }}（共 {{ range_days }} 天）
+      {% else %}
+      指挥中心每日接警、派发、各中队接单及现场结案统计
+      {% endif %}
+    </p>
   </div>
   <form method="get" class="date-nav mt-2 mt-md-0">
-    <a href="?date={{ prev_date }}" class="nav-btn"><i class="fas fa-chevron-left"></i></a>
+    {% if is_range %}
+    <input type="date" name="start_date" class="form-control date-input" value="{{ start_date }}">
+    <span style="font-weight:700;color:#888;">~</span>
+    <input type="date" name="end_date" class="form-control date-input" value="{{ end_date }}">
+    <button type="submit" class="btn btn-primary btn-sm" style="border-radius:8px;padding:4px 14px;">查询</button>
+    <a href="?date={{ date_str }}" class="btn btn-outline-secondary btn-sm ms-1" style="border-radius:8px;">单日</a>
+    {% else %}
+    <a href="?start_date={{ prev_date }}&amp;end_date={{ date_str }}" class="nav-btn" title="往前推一天"><i class="fas fa-chevron-left"></i></a>
     <input type="date" name="date" class="form-control date-input" value="{{ date_str }}" onchange="this.form.submit()">
-    <a href="?date={{ next_date }}" class="nav-btn {{ 'disabled' if is_today else '' }}"><i class="fas fa-chevron-right"></i></a>
+    <a href="?date={{ next_date }}" class="nav-btn {{ 'disabled' if is_today else '' }}" title="往后推一天"><i class="fas fa-chevron-right"></i></a>
+    <a href="?start_date={{ start_date }}&amp;end_date={{ end_date }}" class="btn btn-outline-secondary btn-sm ms-1" style="border-radius:8px;">区间</a>
+    {% endif %}
   </form>
 </div>
 
@@ -108,21 +123,21 @@
         <div class="big-stat">
           <div class="icon" style="background:linear-gradient(135deg,#4facfe,#00f2fe);"><i class="fas fa-phone-alt"></i></div>
           <div class="number">{{ total_recv }}</div>
-          <div class="label">当日接警数</div>
+          <div class="label">{% if is_range %}接警数{% else %}当日接警数{% endif %}</div>
         </div>
       </div>
       <div class="col-md-4">
         <div class="big-stat">
           <div class="icon" style="background:linear-gradient(135deg,#43e97b,#38f9d7);"><i class="fas fa-paper-plane"></i></div>
           <div class="number">{{ total_dispatched }}</div>
-          <div class="label">已派出</div>
+          <div class="label">{% if is_range %}已派出{% else %}已派出{% endif %}</div>
         </div>
       </div>
       <div class="col-md-4">
         <div class="big-stat">
           <div class="icon" style="background:linear-gradient(135deg,#f6d365,#fda085);"><i class="fas fa-clock"></i></div>
           <div class="number">{{ total_pending }}</div>
-          <div class="label">待派出</div>
+          <div class="label">{% if is_range %}待派出{% else %}待派出{% endif %}</div>
         </div>
       </div>
     </div>
@@ -153,10 +168,10 @@
 <div class="alert alert-info mt-3">
   <i class="fas fa-info-circle me-2"></i>
   <strong>说明：</strong>
-  接警数=指挥中心当天录入的接警单，
+  接警数=指挥中心录入的接警单，
   已派出=已派发给单位的接警单，
   各单位接单(蓝色)=该单位收到的派单，
   现场结案(绿色)=该单位已结案的案件。
-  点击日期或左右箭头可切换日期查看。
+  单日模式点击日期或左右箭头切换，区间模式可选择时间段统计。
 </div>
 {% endblock %}
